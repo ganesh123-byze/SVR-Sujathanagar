@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import (
-    Order, OrderItem, OrderStatus, OrderStatusHistory, Payment, PaymentStatus, Pincode, Product,
+    Cart, CartItem, Order, OrderItem, OrderStatus, OrderStatusHistory, Payment, PaymentStatus, Pincode, Product,
     ProductVariant, Role, User,
 )
 from app.security import hash_password
@@ -50,6 +50,8 @@ def reset_orders() -> None:
         for o in orders:
             db.delete(o)
         db.flush()
+        for c in db.scalars(select(Cart).where(Cart.token.like("demo-%"))):
+            db.delete(c)
         for u in db.scalars(select(User).where(User.id.in_(ids))):
             db.delete(u)
         db.commit()
@@ -101,7 +103,7 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
                 area, city = rng.choice(AREAS)
 
                 lines, subtotal = [], 0
-                for v in rng.sample(variants, rng.choices([1, 2, 3], [60, 30, 10])[0]):
+                for v in rng.sample(variants, min(len(variants), rng.choices([1, 2, 3], [60, 30, 10])[0])):
                     qty = rng.choices([1, 2, 3], [75, 20, 5])[0]
                     prod = products[v.product_id]
                     img = prod.images[0].url if prod.images else None
@@ -174,5 +176,13 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
                 db.add(order)
                 db.flush()
                 order.order_number = f"SVR{10000 + order.id}"
+        # A few abandoned carts: some from logged-in customers, some guests.
+        for k in range(14):
+            owner = users[k] if k < min(9, len(users)) else None
+            cart = Cart(token=f"demo-{secrets.token_hex(16)}", user_id=owner.id if owner else None,
+                        updated_at=datetime.now(UTC) - timedelta(hours=rng.randint(2, 72)))
+            for v in rng.sample(variants, min(len(variants), rng.choice([1, 1, 2, 3]))):
+                cart.items.append(CartItem(variant_id=v.id, quantity=rng.choice([1, 1, 2])))
+            db.add(cart)
         db.commit()
     print(f"Created {customers} demo customers and {seq} orders over the last {days} days.")

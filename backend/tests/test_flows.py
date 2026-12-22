@@ -344,3 +344,19 @@ def test_login_rate_limited(client, db):
     for _ in range(5):
         client.post("/api/auth/login", json={"email": "x@example.com", "password": "wrong"})
     assert client.post("/api/auth/login", json={"email": "x@example.com", "password": "wrong"}).status_code == 429
+
+
+def test_admin_analytics_matches_dashboard_and_reports_abandoned_carts(admin_client, client, catalog):
+    from app.seed_orders import seed_orders
+
+    seed_orders(days=14, customers=5)
+    a = admin_client.get("/api/admin/analytics?days=14").json()
+    dash = admin_client.get("/api/admin/dashboard?days=14").json()
+    assert a["kpis"]["sales"] == dash["period"]["sales"] and a["kpis"]["orders"] == dash["period"]["orders"]
+    assert sum(d["sales"] for d in a["daily"]) == a["kpis"]["sales"]
+    assert a["kpis"]["new_customers"] + a["kpis"]["returning_customers"] == a["kpis"]["customers"]
+    assert sum(h["orders"] for h in a["hours"]) == a["kpis"]["orders"]
+    assert a["top_products"] and a["categories"][0]["name"] == "Earrings"
+    assert a["abandoned"]["count"] > 0 and a["abandoned"]["value"] > 0
+    assert admin_client.get("/api/admin/analytics?days=3").status_code == 422
+    assert client.get("/api/admin/analytics").status_code == 401

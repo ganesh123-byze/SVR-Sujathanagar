@@ -1,0 +1,148 @@
+"""Sales and customer analytics for the admin dashboard (read-only)."""
+
+from collections import defaultdict
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Cart, CartItem, Category, Order, OrderItem, OrderStatus, Product, ProductVariant, User
+from app.services.orders import SALE_STATUSES
+
+router = APIRouter(tags=["admin-analytics"])
+IST = ZoneInfo("Asia/Kolkata")
+SALE = [s.value for s in SALE_STATUSES]
+ABANDONED_AFTER = timedelta(hours=1)
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _pct_change(now: int, before: int) -> float | None:
+    return None if before == 0 else round((now - before) * 100 / before, 1)
+
+
+def _summary(orders: list) -> dict:
+    sales = sum(o.total for o in orders)
+    return {"orders": len(orders), "sales": sales, "aov": sales // len(orders) if orders else 0}
+
+
+@router.get("/analytics")
+def analytics(days: int = Query(30, ge=7, le=365), db: Session = Depends(get_db)) -> dict:
+    now = datetime.now(UTC)
+    today_start = datetime.combine(datetime.now(IST).date(), time.min, IST).astimezone(UTC)
+    start = today_start - timedelta(days=days - 1)
+    prev_start = start - timedelta(days=days)
+
+    cols = (Order.id, Order.total, Order.discount, Order.created_at, Order.email, Order.customer_name,
+            Order.payment_method, Order.city)
+    rows = db.execute(select(*cols).where(Order.status.in_(SALE), Order.created_at >= prev_start)).all()
+    current = [r for r in rows if r.created_at >= start]
+    previous = [r for r in rows if r.created_at < start]
+    cur, prev = _summary(current), _summary(previous)
+
+    # New vs returning: a customer is "new" if their first ever sale falls inside the period.
+    first_seen = dict(db.execute(
+        select(Order.email, func.min(Order.created_at)).where(Order.status.in_(SALE)).group_by(Order.email)).all())
+    emails = {r.email for r in current}
+    new_customers = sum(1 for e in emails if first_seen.get(e, start) >= start)
+
+    all_in_period = db.execute(
+        select(Order.status, func.count(Order.id)).where(Order.created_at >= start,
+                                                         Order.status != OrderStatus.pending_payment.value)
+        .group_by(Order.status)).all()
+    placed_total = sum(c for _, c in all_in_period)
+    lost = sum(c for s, c in all_in_period
+               if s in (OrderStatus.cancelled.value, OrderStatus.returned.value, OrderStatus.refunded.value))
+
+    by_weekday, by_hour = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
+    by_payment, by_city, by_customer = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0]), {}
+    for r in current:
+        t = r.created_at.astimezone(IST)
+        for bucket, key in ((by_weekday, t.weekday()), (by_hour, t.hour), (by_payment, r.payment_method),
+                            (by_city, r.city)):
+            bucket[key][0] += 1
+            bucket[key][1] += r.total
+        c = by_customer.setdefault(r.email, {"name": r.customer_name, "email": r.email, "orders": 0, "spent": 0})
+        c["orders"] += 1
+        c["spent"] += r.total
+
+    ids = [r.id for r in current]
+    products, categories = [], defaultdict(int)
+    if ids:
+        for pid, name, units, revenue in db.execute(
+            select(OrderItem.product_id, OrderItem.product_name, func.sum(OrderItem.quantity),
+                   func.sum(OrderItem.line_total)).where(OrderItem.order_id.in_(ids))
+            .group_by(OrderItem.product_id, OrderItem.product_name).order_by(func.sum(OrderItem.line_total).desc())
+        ).all():
+            products.append({"product_id": pid, "name": name, "units": int(units), "revenue": int(revenue)})
+        cat_name = {c.id: c for c in db.scalars(select(Category))}
+        for cid, revenue in db.execute(
+            select(Product.category_id, func.sum(OrderItem.line_total))
+            .join(Product, Product.id == OrderItem.product_id).where(OrderItem.order_id.in_(ids))
+            .group_by(Product.category_id)
+        ).all():
+            c = cat_name.get(cid)
+            top = cat_name.get(c.parent_id) if c and c.parent_id else c
+            categories[top.name if top else "Uncategorised"] += int(revenue)
+
+    # Abandoned carts: items sitting in a cart for over an hour. For a logged-in customer the cart
+    # is skipped if they ordered after last touching it. Guest carts have no identity to show.
+    cutoff = now - ABANDONED_AFTER
+    carts = db.execute(
+        select(Cart.id, Cart.user_id, Cart.updated_at, User.full_name, User.email,
+               func.sum(CartItem.quantity), func.sum(CartItem.quantity * func.coalesce(
+                   ProductVariant.sale_price, ProductVariant.regular_price)))
+        .join(CartItem, CartItem.cart_id == Cart.id).join(ProductVariant, ProductVariant.id == CartItem.variant_id)
+        .outerjoin(User, User.id == Cart.user_id).where(Cart.updated_at < cutoff)
+        .group_by(Cart.id, User.id).order_by(Cart.updated_at.desc())
+    ).all()
+    last_order = dict(db.execute(
+        select(Order.user_id, func.max(Order.created_at)).where(Order.user_id.is_not(None)).group_by(Order.user_id)
+    ).all())
+    abandoned = [c for c in carts if not (c.user_id and last_order.get(c.user_id, c.updated_at - timedelta(1)) > c.updated_at)]
+
+    daily_rows = defaultdict(lambda: [0, 0])
+    for r in current:
+        d = r.created_at.astimezone(IST).date()
+        daily_rows[d][0] += 1
+        daily_rows[d][1] += r.total
+    daily = []
+    for i in range(days):
+        d = today_start.astimezone(IST).date() - timedelta(days=days - 1 - i)
+        o, s = daily_rows.get(d, (0, 0))
+        daily.append({"date": d.isoformat(), "orders": o, "sales": s})
+
+    def ranked(bucket: dict, label) -> list[dict]:
+        return [{"label": label(k), "orders": v[0], "sales": v[1]} for k, v in
+                sorted(bucket.items(), key=lambda kv: -kv[1][1])]
+
+    return {
+        "days": days,
+        "kpis": {
+            **cur,
+            "sales_change": _pct_change(cur["sales"], prev["sales"]),
+            "orders_change": _pct_change(cur["orders"], prev["orders"]),
+            "aov_change": _pct_change(cur["aov"], prev["aov"]),
+            "customers": len(emails),
+            "new_customers": new_customers,
+            "returning_customers": len(emails) - new_customers,
+            "discount_given": sum(r.discount for r in current),
+            "cancel_return_rate": round(lost * 100 / placed_total, 1) if placed_total else 0,
+        },
+        "daily": daily,
+        "top_products": products[:8],
+        "categories": [{"name": k, "sales": v} for k, v in sorted(categories.items(), key=lambda kv: -kv[1])],
+        "weekday": [{"label": WEEKDAYS[d], "orders": by_weekday[d][0], "sales": by_weekday[d][1]} for d in range(7)],
+        "hours": [{"hour": h, "orders": by_hour[h][0], "sales": by_hour[h][1]} for h in range(24)],
+        "payment": ranked(by_payment, lambda k: "Cash on delivery" if k == "cod" else "Online"),
+        "cities": ranked(by_city, str)[:6],
+        "top_customers": sorted(by_customer.values(), key=lambda c: -c["spent"])[:8],
+        "abandoned": {
+            "count": len(abandoned),
+            "value": int(sum(c[6] or 0 for c in abandoned)),
+            "carts": [{"customer": c.full_name or "Guest", "email": c.email, "items": int(c[5]),
+                       "value": int(c[6] or 0), "last_active": c.updated_at} for c in abandoned[:10]],
+        },
+    }
