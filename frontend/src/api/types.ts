@@ -374,7 +374,7 @@ export interface Dashboard {
   }
   daily: { date: string; orders: number; sales: number }[]
   low_stock: { variant_id: number; product_id: number; product_name: string; label: string; sku: string; stock: number; threshold: number }[]
-  recent_orders: { id: number; order_number: string; customer_name: string; total: number; status: OrderStatus; payment_status: string; created_at: string }[]
+  recent_orders: { id: number; order_number: string; customer_name: string; total: number; status: OrderStatus; payment_status: string; created_at: string; item_name: string | null; image_url: string | null; item_count: number }[]
 }
 
 export interface Analytics {
@@ -386,8 +386,8 @@ export interface Analytics {
     customers: number; new_customers: number; returning_customers: number
     discount_given: number; cancel_return_rate: number
   }
-  daily: { date: string; orders: number; sales: number }[]
-  top_products: { product_id: number | null; name: string; units: number; revenue: number }[]
+  daily: { date: string; orders: number; sales: number; customers: number }[]
+  top_products: { product_id: number | null; name: string; units: number; revenue: number; image_url: string | null }[]
   categories: { name: string; sales: number }[]
   weekday: { label: string; orders: number; sales: number }[]
   hours: { hour: number; orders: number; sales: number }[]
