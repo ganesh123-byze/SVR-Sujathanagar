@@ -5,11 +5,13 @@ from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Cart, CartItem, Category, Order, OrderItem, OrderStatus, Product, ProductVariant, User
+from app.models import (
+    Cart, CartItem, Category, Order, OrderItem, OrderStatus, Product, ProductImage, ProductVariant, User,
+)
 from app.services.orders import SALE_STATUSES
 
 router = APIRouter(tags=["admin-analytics"])
@@ -26,6 +28,99 @@ def _pct_change(now: int, before: int) -> float | None:
 def _summary(orders: list) -> dict:
     sales = sum(o.total for o in orders)
     return {"orders": len(orders), "sales": sales, "aov": sales // len(orders) if orders else 0}
+
+
+def _product_rows(db: Session, start: datetime, prev_start: datetime, days: int, today_start: datetime) -> list[dict]:
+    """Per-product sales for the period, compared with the previous period, plus stock and a daily series."""
+    def sold(lo, hi=None):
+        q = (select(OrderItem.product_id, func.sum(OrderItem.quantity), func.sum(OrderItem.line_total),
+                    func.count(func.distinct(OrderItem.order_id)))
+             .join(Order, Order.id == OrderItem.order_id)
+             .where(Order.status.in_(SALE), Order.created_at >= lo, OrderItem.product_id.is_not(None)))
+        if hi is not None:
+            q = q.where(Order.created_at < hi)
+        return {r[0]: (int(r[1]), int(r[2]), int(r[3])) for r in db.execute(q.group_by(OrderItem.product_id)).all()}
+
+    now_rows, prev_rows = sold(start), sold(prev_start, start)
+    day = cast(func.timezone("Asia/Kolkata", Order.created_at), Date)
+    series: dict[int, dict] = defaultdict(dict)
+    for pid, d, qty in db.execute(
+        select(OrderItem.product_id, day, func.sum(OrderItem.quantity))
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.status.in_(SALE), Order.created_at >= start, OrderItem.product_id.is_not(None))
+        .group_by(OrderItem.product_id, day)
+    ).all():
+        series[pid][d] = int(qty)
+    first_day = today_start.astimezone(IST).date() - timedelta(days=days - 1)
+    stock = dict(db.execute(select(ProductVariant.product_id, func.sum(ProductVariant.stock))
+                            .where(ProductVariant.is_active.is_(True)).group_by(ProductVariant.product_id)).all())
+    cats = {c.id: c.name for c in db.scalars(select(Category))}
+    image = {}
+    for pid, url in db.execute(select(ProductImage.product_id, ProductImage.url).order_by(ProductImage.sort_order)).all():
+        image.setdefault(pid, url)
+
+    out = []
+    for p in db.scalars(select(Product).where(Product.is_active.is_(True))):
+        units, revenue, orders = now_rows.get(p.id, (0, 0, 0))
+        prev_units = prev_rows.get(p.id, (0, 0, 0))[0]
+        left = int(stock.get(p.id) or 0)
+        per_day = units / days
+        out.append({
+            "product_id": p.id, "name": p.name, "category": cats.get(p.category_id, ""), "image_url": image.get(p.id),
+            "units": units, "revenue": revenue, "orders": orders, "prev_units": prev_units,
+            "units_change": _pct_change(units, prev_units), "stock": left,
+            "avg_price": revenue // units if units else 0,
+            "days_left": round(left / per_day) if per_day > 0 else None,
+            "daily": [series[p.id].get(first_day + timedelta(days=i), 0) for i in range(days)] if units else [],
+        })
+    return sorted(out, key=lambda r: (-r["units"], -r["revenue"], r["name"]))
+
+
+@router.get("/analytics/products")
+def product_analytics(days: int = Query(30, ge=7, le=365), db: Session = Depends(get_db)) -> dict:
+    today_start = datetime.combine(datetime.now(IST).date(), time.min, IST).astimezone(UTC)
+    start = today_start - timedelta(days=days - 1)
+    rows = _product_rows(db, start, start - timedelta(days=days), days, today_start)
+    dates = [(today_start.astimezone(IST).date() - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
+    return {"days": days, "dates": dates, "products": rows,
+            "totals": {"units": sum(r["units"] for r in rows), "revenue": sum(r["revenue"] for r in rows),
+                       "unsold": sum(1 for r in rows if r["units"] == 0)}}
+
+
+def _insights(kpis: dict, products: list[dict], ab: dict, weekday: list[dict], days: int) -> list[dict]:
+    out: list[dict] = []
+    ch = kpis["sales_change"]
+    if ch is not None:
+        word = "up" if ch >= 0 else "down"
+        out.append({"tone": "good" if ch >= 0 else "bad",
+                    "text": f"Revenue is {word} {abs(ch)}% compared with the previous {days} days.", "link": "/admin/analytics"})
+    sellers = [p for p in products if p["units"] > 0]
+    if sellers:
+        top = sellers[0]
+        out.append({"tone": "good", "text": f"Best seller: {top['name']} — {top['units']} sold.",
+                    "link": f"/admin/products/{top['product_id']}"})
+    risky = [p for p in sellers[:10] if p["days_left"] is not None and p["days_left"] <= 7]
+    if risky:
+        names = ", ".join(p["name"] for p in risky[:2]) + (f" and {len(risky) - 2} more" if len(risky) > 2 else "")
+        out.append({"tone": "bad", "text": f"{len(risky)} top {'seller' if len(risky) == 1 else 'sellers'} may sell out within a week: {names}.",
+                    "link": "/admin/analytics/products"})
+    rising = [p for p in sellers if p["units_change"] is not None and p["units_change"] >= 50 and p["units"] >= 5]
+    if rising:
+        r = max(rising, key=lambda p: p["units_change"])
+        out.append({"tone": "good", "text": f"{r['name']} is trending: sales up {r['units_change']}%.",
+                    "link": f"/admin/products/{r['product_id']}"})
+    unsold = sum(1 for p in products if p["units"] == 0 and p["stock"] > 0)
+    if unsold:
+        out.append({"tone": "info", "text": f"{unsold} {'product' if unsold == 1 else 'products'} in stock had no sales in {days} days. Consider a discount or new photos.",
+                    "link": "/admin/analytics/products"})
+    if ab["count"]:
+        out.append({"tone": "info", "text": f"{ab['count']} abandoned {'cart is' if ab['count'] == 1 else 'carts are'} holding ₹{ab['value'] // 100:,} of items.",
+                    "link": "/admin/analytics"})
+    best = max(weekday, key=lambda d: d["sales"])
+    if best["sales"] > 0:
+        out.append({"tone": "info", "text": f"{best['label']} is your strongest day. Schedule offers and posts for it.",
+                    "link": "/admin/analytics"})
+    return out
 
 
 @router.get("/analytics")
@@ -118,31 +213,37 @@ def analytics(days: int = Query(30, ge=7, le=365), db: Session = Depends(get_db)
         return [{"label": label(k), "orders": v[0], "sales": v[1]} for k, v in
                 sorted(bucket.items(), key=lambda kv: -kv[1][1])]
 
+    product_rows = _product_rows(db, start, prev_start, days, today_start)
+    abandoned_out = {
+        "count": len(abandoned),
+        "value": int(sum(c[6] or 0 for c in abandoned)),
+        "carts": [{"customer": c.full_name or "Guest", "email": c.email, "items": int(c[5]),
+                   "value": int(c[6] or 0), "last_active": c.updated_at} for c in abandoned[:10]],
+    }
+    weekday_out = [{"label": WEEKDAYS[d], "orders": by_weekday[d][0], "sales": by_weekday[d][1]} for d in range(7)]
+    kpis = {
+        **cur,
+        "sales_change": _pct_change(cur["sales"], prev["sales"]),
+        "orders_change": _pct_change(cur["orders"], prev["orders"]),
+        "aov_change": _pct_change(cur["aov"], prev["aov"]),
+        "customers": len(emails),
+        "new_customers": new_customers,
+        "returning_customers": len(emails) - new_customers,
+        "discount_given": sum(r.discount for r in current),
+        "cancel_return_rate": round(lost * 100 / placed_total, 1) if placed_total else 0,
+    }
+
     return {
         "days": days,
-        "kpis": {
-            **cur,
-            "sales_change": _pct_change(cur["sales"], prev["sales"]),
-            "orders_change": _pct_change(cur["orders"], prev["orders"]),
-            "aov_change": _pct_change(cur["aov"], prev["aov"]),
-            "customers": len(emails),
-            "new_customers": new_customers,
-            "returning_customers": len(emails) - new_customers,
-            "discount_given": sum(r.discount for r in current),
-            "cancel_return_rate": round(lost * 100 / placed_total, 1) if placed_total else 0,
-        },
+        "insights": _insights(kpis, product_rows, abandoned_out, weekday_out, days),
+        "kpis": kpis,
         "daily": daily,
         "top_products": products[:8],
         "categories": [{"name": k, "sales": v} for k, v in sorted(categories.items(), key=lambda kv: -kv[1])],
-        "weekday": [{"label": WEEKDAYS[d], "orders": by_weekday[d][0], "sales": by_weekday[d][1]} for d in range(7)],
+        "weekday": weekday_out,
         "hours": [{"hour": h, "orders": by_hour[h][0], "sales": by_hour[h][1]} for h in range(24)],
         "payment": ranked(by_payment, lambda k: "Cash on delivery" if k == "cod" else "Online"),
         "cities": ranked(by_city, str)[:6],
         "top_customers": sorted(by_customer.values(), key=lambda c: -c["spent"])[:8],
-        "abandoned": {
-            "count": len(abandoned),
-            "value": int(sum(c[6] or 0 for c in abandoned)),
-            "carts": [{"customer": c.full_name or "Guest", "email": c.email, "items": int(c[5]),
-                       "value": int(c[6] or 0), "last_active": c.updated_at} for c in abandoned[:10]],
-        },
+        "abandoned": abandoned_out,
     }

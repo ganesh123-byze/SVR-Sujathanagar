@@ -360,3 +360,33 @@ def test_admin_analytics_matches_dashboard_and_reports_abandoned_carts(admin_cli
     assert a["abandoned"]["count"] > 0 and a["abandoned"]["value"] > 0
     assert admin_client.get("/api/admin/analytics?days=3").status_code == 422
     assert client.get("/api/admin/analytics").status_code == 401
+
+
+def test_admin_product_analytics_ranks_best_sellers_and_flags_stock(admin_client, catalog):
+    from app.seed_orders import seed_orders
+
+    seed_orders(days=14, customers=5)
+    r = admin_client.get("/api/admin/analytics/products?days=14")
+    assert r.status_code == 200
+    body = r.json()
+    rows = body["products"]
+    assert [p["units"] for p in rows] == sorted((p["units"] for p in rows), reverse=True)
+    assert body["totals"]["units"] == sum(p["units"] for p in rows)
+    sold = [p for p in rows if p["units"]]
+    assert sold and all(len(p["daily"]) == 14 and sum(p["daily"]) == p["units"] for p in sold)
+    assert all(p["daily"] == [] for p in rows if not p["units"])
+    insights = admin_client.get("/api/admin/analytics?days=14").json()["insights"]
+    assert any("Best seller" in i["text"] for i in insights)
+
+
+def test_seed_orders_reset_removes_demo_data_and_can_reseed(db, catalog):
+    from app.models import Cart
+    from app.seed_orders import reset_orders, seed_orders
+
+    seed_orders(days=7, customers=4)
+    assert db.query(Order).count() > 0 and db.query(Payment).count() > 0
+    reset_orders()
+    db.expire_all()
+    assert db.query(Order).count() == 0 and db.query(Payment).count() == 0 and db.query(Cart).count() == 0
+    seed_orders(days=7, customers=4)
+    assert db.query(Order).count() > 0

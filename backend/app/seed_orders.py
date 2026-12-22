@@ -46,12 +46,14 @@ def _day_weight(d, n: int, i: int) -> float:
 def reset_orders() -> None:
     with SessionLocal() as db:
         ids = [i for (i,) in db.execute(select(User.id).where(User.email.like(f"%{DEMO_DOMAIN}"), User.role == Role.customer.value))]
-        orders = db.scalars(select(Order).where(Order.user_id.in_(ids))).all()
-        for o in orders:
+        order_ids = [i for (i,) in db.execute(select(Order.id).where(Order.user_id.in_(ids)))]
+        db.query(Payment).filter(Payment.order_id.in_(order_ids)).delete(synchronize_session=False)
+        for o in db.scalars(select(Order).where(Order.id.in_(order_ids))):
             db.delete(o)
         db.flush()
-        for c in db.scalars(select(Cart).where(Cart.token.like("demo-%"))):
-            db.delete(c)
+        cart_ids = [i for (i,) in db.execute(select(Cart.id).where(Cart.token.like("demo-%")))]
+        db.query(CartItem).filter(CartItem.cart_id.in_(cart_ids)).delete(synchronize_session=False)
+        db.query(Cart).filter(Cart.id.in_(cart_ids)).delete(synchronize_session=False)
         for u in db.scalars(select(User).where(User.id.in_(ids))):
             db.delete(u)
         db.commit()
@@ -91,15 +93,18 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
         for _ in range(total_orders):
             per_day[rng.choices(range(days), weights)[0]] += 1
 
+        # Customers join gradually, so the dashboard shows both new and returning buyers.
+        join_day = [int(k * days * 0.85 / customers) for k in range(customers)]
         seq = 0
         for i, d in enumerate(dates):
+            active = [u for k, u in enumerate(users) if join_day[k] <= i]
             for _ in range(per_day[i]):
                 seq += 1
                 created = datetime.combine(d, datetime.min.time(), IST).replace(
                     hour=rng.choices(range(8, 23), [1, 2, 3, 3, 3, 3, 3, 4, 4, 4, 5, 6, 6, 4, 2])[0],
                     minute=rng.randint(0, 59), second=rng.randint(0, 59)).astimezone(UTC)
                 age = (datetime.now(UTC) - created).days
-                user = rng.choice(users)
+                user = rng.choice(active)
                 area, city = rng.choice(AREAS)
 
                 lines, subtotal = [], 0
