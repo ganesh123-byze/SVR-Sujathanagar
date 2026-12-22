@@ -375,6 +375,7 @@ export interface Dashboard {
 
 export interface Analytics {
   days: number
+  insights: Insight[]
   kpis: {
     orders: number; sales: number; aov: number
     sales_change: number | null; orders_change: number | null; aov_change: number | null
@@ -394,4 +395,33 @@ export interface Analytics {
     value: number
     carts: { customer: string; email: string | null; items: number; value: number; last_active: string }[]
   }
+}
+
+export interface ProductStat {
+  product_id: number
+  name: string
+  category: string
+  image_url: string | null
+  units: number
+  revenue: number
+  orders: number
+  prev_units: number
+  units_change: number | null
+  stock: number
+  avg_price: number
+  days_left: number | null
+  daily: number[]
+}
+
+export interface ProductAnalytics {
+  days: number
+  dates: string[]
+  products: ProductStat[]
+  totals: { units: number; revenue: number; unsold: number }
+}
+
+export interface Insight {
+  tone: 'good' | 'bad' | 'info'
+  text: string
+  link: string
 }

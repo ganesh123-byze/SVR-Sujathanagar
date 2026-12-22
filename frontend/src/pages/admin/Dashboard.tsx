@@ -2,7 +2,10 @@ import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, PageLoader, StatusBadge, useSeo } from '../../components/ui'
 import { dateTime, rupees } from '../../lib/format'
 import { PageHead } from './components'
-import { useDashboard } from './hooks'
+import { useState } from 'react'
+import { InteractiveBars } from './charts'
+import { Insights } from './Insights'
+import { useAnalytics, useDashboard } from './hooks'
 
 function Stat({ label, value, red, to }: { label: string; value: string | number; red?: boolean; to?: string }) {
   const body = (
@@ -17,16 +20,20 @@ function Stat({ label, value, red, to }: { label: string; value: string | number
 export default function Dashboard() {
   useSeo('Admin dashboard')
   const { data, isLoading, error, refetch } = useDashboard(30)
+  const insights = useAnalytics(30)
+  const [day, setDay] = useState<string | null>(null)
   if (isLoading) return <PageLoader />
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />
 
-  const max = Math.max(1, ...data.daily.map((d) => d.sales))
+  const picked = data.daily.find((d) => d.date === day)
   const c = data.counts
   return (
     <>
       <PageHead title="Dashboard">
         <Link className="btn btn-primary btn-sm" to="/admin/products/new">Add product</Link>
       </PageHead>
+
+      <Insights items={insights.data?.insights ?? []} />
 
       <div className="stat-grid">
         <Stat label="Today's sales" value={rupees(data.today.sales)} red />
@@ -44,17 +51,11 @@ export default function Dashboard() {
 
       <div className="card" style={{ marginTop: 'var(--s-4)' }}>
         <h2>Daily sales — last {data.period.days} days</h2>
-        <div className="chart" role="img" aria-label="Daily sales bar chart">
-          {data.daily.map((d) => (
-            <div key={d.date} className="chart-bar" style={{ height: `${(d.sales / max) * 100}%` }}
-              title={`${d.date}: ${rupees(d.sales)} (${d.orders} orders)`} />
-          ))}
-        </div>
-        <div className="chart-axis">
-          <span>{data.daily[0]?.date}</span>
-          <span>Peak: {rupees(max === 1 ? 0 : max)}</span>
-          <span>{data.daily[data.daily.length - 1]?.date}</span>
-        </div>
+        <InteractiveBars selected={day} onSelect={setDay} title={(i) => i.label}
+          items={data.daily.map((d) => ({ key: d.date, label: d.date, value: d.sales, detail: `${rupees(d.sales)} · ${d.orders} orders` }))} />
+        <p className="small muted" style={{ marginTop: 8 }}>
+          {picked ? `${picked.date}: ${rupees(picked.sales)} from ${picked.orders} orders.` : 'Hover a bar for details, click to pin a day.'}
+        </p>
       </div>
 
       <div className="two-col" style={{ marginTop: 'var(--s-4)' }}>

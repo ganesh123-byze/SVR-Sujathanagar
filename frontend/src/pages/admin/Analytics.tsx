@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ErrorState, PageLoader, useSeo } from '../../components/ui'
 import { dateTime, rupees } from '../../lib/format'
+import { InteractiveBars, Segmented } from './charts'
 import { PageHead } from './components'
+import { Insights } from './Insights'
 import { useAnalytics } from './hooks'
 
 const RANGES = [7, 30, 60, 90]
@@ -47,23 +50,11 @@ function Bars({ rows }: { rows: { label: string; value: number; note?: string }[
   )
 }
 
-function Columns({ items, label }: { items: { key: string; value: number; tip: string }[]; label: string }) {
-  const max = Math.max(1, ...items.map((i) => i.value))
-  return (
-    <>
-      <div className="chart" role="img" aria-label={label}>
-        {items.map((i) => (
-          <div key={i.key} className="chart-bar" style={{ height: `${(i.value / max) * 100}%` }} title={i.tip} />
-        ))}
-      </div>
-      <div className="chart-axis"><span>{items[0]?.key}</span><span>{items[items.length - 1]?.key}</span></div>
-    </>
-  )
-}
-
 export default function Analytics() {
   useSeo('Admin analytics')
   const [days, setDays] = useState(30)
+  const [metric, setMetric] = useState<'sales' | 'orders'>('sales')
+  const [day, setDay] = useState<string | null>(null)
   const { data, isLoading, error, refetch } = useAnalytics(days)
   if (isLoading) return <PageLoader />
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />
@@ -77,11 +68,14 @@ export default function Analytics() {
   return (
     <>
       <PageHead title="Analytics">
+        <Link className="btn btn-sm" to="/admin/analytics/products">Product analytics →</Link>
         <select className="input" style={{ width: 'auto' }} value={days} onChange={(e) => setDays(Number(e.target.value))}
           aria-label="Time range">
           {RANGES.map((d) => <option key={d} value={d}>Last {d} days</option>)}
         </select>
       </PageHead>
+
+      <Insights items={data.insights} />
 
       <div className="stat-grid">
         <Kpi label="Revenue" value={rupees(k.sales)} extra={<Change value={k.sales_change} />} />
@@ -94,12 +88,18 @@ export default function Analytics() {
       </div>
 
       <div className="card" style={{ marginTop: 'var(--s-4)' }}>
-        <h2>Revenue per day</h2>
-        <Columns label="Daily revenue"
-          items={data.daily.map((d) => ({ key: d.date, value: d.sales, tip: `${d.date}: ${rupees(d.sales)} (${d.orders} orders)` }))} />
+        <div className="row-between" style={{ marginBottom: 'var(--s-3)' }}>
+          <h2 style={{ margin: 0 }}>{metric === 'sales' ? 'Revenue' : 'Orders'} per day</h2>
+          <Segmented value={metric} onChange={setMetric} options={[{ value: 'sales', label: 'Revenue' }, { value: 'orders', label: 'Orders' }]} />
+        </div>
+        <InteractiveBars selected={day} onSelect={setDay} title={(i) => i.label}
+          items={data.daily.map((d) => ({ key: d.date, label: d.date, value: d[metric], detail: `${rupees(d.sales)} · ${d.orders} orders` }))} />
+        <p className="small muted" style={{ marginTop: 8 }}>
+          {(() => { const d = data.daily.find((x) => x.date === day); return d ? `${d.date}: ${rupees(d.sales)} from ${d.orders} orders (average ${d.orders ? rupees(Math.round(d.sales / d.orders)) : '—'}).` : 'Hover a bar for details, click to pin a day.' })()}
+        </p>
       </div>
 
-      <div className="two-col" style={{ marginTop: 'var(--s-4)' }}>
+      <div className="two-col" style={{ marginTop: 'var(--s-4)', alignItems: 'start' }}>
         <div className="card">
           <h2>Best-selling products</h2>
           <Bars rows={data.top_products.map((p) => ({ label: p.name, value: p.revenue, note: `${rupees(p.revenue)} · ${p.units} sold` }))} />
@@ -110,7 +110,7 @@ export default function Analytics() {
         </div>
       </div>
 
-      <div className="two-col" style={{ marginTop: 'var(--s-4)' }}>
+      <div className="two-col" style={{ marginTop: 'var(--s-4)', alignItems: 'start' }}>
         <div className="card">
           <h2>When customers buy</h2>
           <p className="small muted">
@@ -119,8 +119,8 @@ export default function Analytics() {
           </p>
           <Bars rows={data.weekday.map((d) => ({ label: d.label, value: d.sales, note: `${rupees(d.sales)} · ${d.orders} orders` }))} />
           <div style={{ marginTop: 'var(--s-3)' }}>
-            <Columns label="Orders by hour"
-              items={data.hours.map((h) => ({ key: hh(h.hour), value: h.orders, tip: `${hh(h.hour)}: ${h.orders} orders` }))} />
+            <InteractiveBars height={120} title={(i) => i.label}
+              items={data.hours.map((h) => ({ key: String(h.hour), label: hh(h.hour), value: h.orders, detail: `${h.orders} orders · ${rupees(h.sales)}` }))} />
           </div>
         </div>
         <div className="card">
@@ -131,8 +131,8 @@ export default function Analytics() {
         </div>
       </div>
 
-      <div className="two-col" style={{ marginTop: 'var(--s-4)' }}>
-        <div className="card">
+      <div>
+        <div className="card" style={{ marginTop: 'var(--s-4)' }}>
           <h2>Top customers</h2>
           {data.top_customers.length === 0 ? <p className="muted small">No customers in this period.</p> : (
             <div className="table-wrap">
@@ -151,30 +151,31 @@ export default function Analytics() {
             </div>
           )}
         </div>
-        <div className="card">
-          <h2>Abandoned carts</h2>
-          <p className="small muted">
-            {ab.count} carts with {rupees(ab.value)} of items, left for over an hour. Guest carts have no contact
-            details, so only signed-in customers can be followed up.
-          </p>
-          {ab.carts.length > 0 && (
-            <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Customer</th><th className="num">Items</th><th className="num">Value</th><th>Last active</th></tr></thead>
-                <tbody>
-                  {ab.carts.map((c, i) => (
-                    <tr key={i}>
-                      <td>{c.customer}{c.email && <div className="small muted">{c.email}</div>}</td>
-                      <td className="num">{c.items}</td>
-                      <td className="num">{rupees(c.value)}</td>
-                      <td className="small muted">{dateTime(c.last_active)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 'var(--s-4)' }}>
+        <h2>Abandoned carts</h2>
+        <p className="small muted">
+          {ab.count} carts with {rupees(ab.value)} of items, left for over an hour. Guest carts have no contact
+          details, so only signed-in customers can be followed up.
+        </p>
+        {ab.carts.length > 0 && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Customer</th><th className="num">Items</th><th className="num">Value</th><th>Last active</th></tr></thead>
+              <tbody>
+                {ab.carts.map((c, i) => (
+                  <tr key={i}>
+                    <td>{c.customer}{c.email && <div className="small muted">{c.email}</div>}</td>
+                    <td className="num">{c.items}</td>
+                    <td className="num">{rupees(c.value)}</td>
+                    <td className="small muted">{dateTime(c.last_active)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   )

@@ -1,8 +1,10 @@
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 })
+const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Format integer paise as rupees, e.g. 64900 -> "₹649". */
 export function rupees(paise: number): string {
-  return inr.format(paise / 100)
+  // Whole rupees stay clean (₹649); anything with paise always shows two digits (₹454.10, not ₹454.1).
+  return (paise % 100 === 0 ? inr : inrPaise).format(paise / 100)
 }
 
 /** Parse a rupee amount typed by an admin ("649.50") into paise. Returns null for empty/invalid. */

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/app'
 import Layout from './Layout'
 import Dashboard from './Dashboard'
 import Analytics from './Analytics'
+import ProductAnalytics from './ProductAnalytics'
 import Orders from './Orders'
 import OrderDetail from './OrderDetail'
 import Products from './Products'
@@ -89,6 +90,7 @@ export default function AdminApp() {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="analytics" element={<Analytics />} />
+        <Route path="analytics/products" element={<ProductAnalytics />} />
         <Route path="orders" element={<Orders />} />
         <Route path="orders/:id" element={<OrderDetail />} />
         <Route path="products" element={<Products />} />
