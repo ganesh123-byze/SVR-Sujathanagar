@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.types import Date
 
 from app.db import get_db
-from app.models import Order, OrderStatus, Product, ProductVariant
+from app.models import Order, OrderItem, OrderStatus, Product, ProductVariant
 from app.services.orders import SALE_STATUSES
 
 router = APIRouter(tags=["admin-dashboard"])
@@ -56,6 +56,12 @@ def dashboard(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)
     ).all()
 
     recent = db.query(Order).order_by(Order.created_at.desc()).limit(10).all()
+    first_item = {}
+    for oid, name, img, n in db.execute(
+        select(OrderItem.order_id, OrderItem.product_name, OrderItem.image_url, OrderItem.quantity)
+        .where(OrderItem.order_id.in_([o.id for o in recent])).order_by(OrderItem.id)
+    ).all():
+        first_item.setdefault(oid, {"name": name, "image_url": img, "count": 0})["count"] += n
     return {
         "total": {"orders": totals[0], "sales": int(totals[1])},
         "today": sales_since(today_start),
@@ -78,7 +84,9 @@ def dashboard(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)
         ],
         "recent_orders": [
             {"id": o.id, "order_number": o.order_number, "customer_name": o.customer_name, "total": o.total,
-             "status": o.status, "payment_status": o.payment_status, "created_at": o.created_at}
+             "status": o.status, "payment_status": o.payment_status, "created_at": o.created_at,
+             "item_name": first_item.get(o.id, {}).get("name"), "image_url": first_item.get(o.id, {}).get("image_url"),
+             "item_count": first_item.get(o.id, {}).get("count", 0)}
             for o in recent
         ],
     }

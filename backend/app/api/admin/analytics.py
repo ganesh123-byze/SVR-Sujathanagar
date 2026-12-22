@@ -199,21 +199,24 @@ def analytics(days: int = Query(30, ge=7, le=365), db: Session = Depends(get_db)
     abandoned = [c for c in carts if not (c.user_id and last_order.get(c.user_id, c.updated_at - timedelta(1)) > c.updated_at)]
 
     daily_rows = defaultdict(lambda: [0, 0])
+    daily_customers: dict = defaultdict(set)
     for r in current:
         d = r.created_at.astimezone(IST).date()
         daily_rows[d][0] += 1
         daily_rows[d][1] += r.total
+        daily_customers[d].add(r.email)
     daily = []
     for i in range(days):
         d = today_start.astimezone(IST).date() - timedelta(days=days - 1 - i)
         o, s = daily_rows.get(d, (0, 0))
-        daily.append({"date": d.isoformat(), "orders": o, "sales": s})
+        daily.append({"date": d.isoformat(), "orders": o, "sales": s, "customers": len(daily_customers.get(d, ()))})
 
     def ranked(bucket: dict, label) -> list[dict]:
         return [{"label": label(k), "orders": v[0], "sales": v[1]} for k, v in
                 sorted(bucket.items(), key=lambda kv: -kv[1][1])]
 
     product_rows = _product_rows(db, start, prev_start, days, today_start)
+    image_of = {p["product_id"]: p["image_url"] for p in product_rows}
     abandoned_out = {
         "count": len(abandoned),
         "value": int(sum(c[6] or 0 for c in abandoned)),
@@ -238,7 +241,7 @@ def analytics(days: int = Query(30, ge=7, le=365), db: Session = Depends(get_db)
         "insights": _insights(kpis, product_rows, abandoned_out, weekday_out, days),
         "kpis": kpis,
         "daily": daily,
-        "top_products": products[:8],
+        "top_products": [{**p, "image_url": image_of.get(p["product_id"])} for p in products[:8]],
         "categories": [{"name": k, "sales": v} for k, v in sorted(categories.items(), key=lambda kv: -kv[1])],
         "weekday": weekday_out,
         "hours": [{"hour": h, "orders": by_hour[h][0], "sales": by_hour[h][1]} for h in range(24)],
