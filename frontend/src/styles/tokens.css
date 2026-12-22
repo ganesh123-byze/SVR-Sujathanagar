@@ -1,0 +1,161 @@
+/*
+ * SVR Collections design tokens.
+ * Brand colours are provisional until the real logo is supplied; adjust --red-700 / --gold-500
+ * to the sampled logo values and the whole UI follows.
+ */
+:root {
+  /* Brand */
+  --red-900: #5e0d12;
+  --red-800: #7a1219;
+  --red-700: #9e1b22; /* primary */
+  --red-600: #b8242c;
+  --red-50: #fbf1f1;
+  --gold-600: #9c7a32;
+  --gold-500: #b08a3e; /* accent: rules, icons, badges — never body text on white */
+  --gold-300: #d9c08a;
+  --gold-50: #faf5ea;
+  --black: #141414;
+  --ink-800: #2a2a2a;
+  --ink-600: #5b5b5b; /* secondary text, 7:1 on white */
+  --ink-400: #8d8d8d;
+  --line: #e7e2da;
+  --line-strong: #d4cdc2;
+  --bg: #ffffff;
+  --bg-warm: #faf7f2;
+  --bg-muted: #f4f1ec;
+
+  /* Theme surfaces (overridden by [data-theme='dark'] below) */
+  --surface: #ffffff; /* cards, inputs, modals, popovers */
+  --surface-rgb: 255 255 255; /* for translucent "glass" surfaces */
+  --on-black: #ffffff; /* text on --black (inverted / selected) backgrounds */
+  --accent-ink: #9e1b22; /* brand red used as TEXT (links, prices, labels) */
+  --chrome: #141414; /* always-dark UI chrome: announce bar, toasts, admin sidebar */
+  --site-bg: #fffdfb;
+  --footer-bg: linear-gradient(180deg, #fbf6ee 0%, #f6efe4 100%);
+  --line-rgb: 231 226 218;
+  --line-strong-rgb: 212 205 194;
+  --warm-rgb: 250 247 242;
+  --muted-rgb: 244 241 236;
+  --gold50-rgb: 250 245 234;
+  --blush-rgb: 251 241 241;
+  --shadow-rgb: 60 20 20;
+  --skeleton-mid: #ece8e1;
+  --row-hover: #fcfbf9;
+  --img-dim: none; /* photos are slightly dimmed in dark mode to avoid glare */
+
+  /* Semantic */
+  --success: #1f7a4a;
+  --success-bg: #e9f6ef;
+  --warning: #8a5a00;
+  --warning-bg: #fff4dc;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+  --info: #1d5b8f;
+  --info-bg: #e8f1fa;
+  --danger-line: #f3c7c3;
+  --success-line: #bfe3cf;
+  --warning-line: #f0d9a6;
+  --info-line: #c4dbef;
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.625rem;
+  --fs-2xl: 2.125rem;
+  --fs-3xl: 2.75rem;
+
+  /* Spacing (4px scale) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-sm: 0 1px 2px rgb(20 20 20 / 0.06);
+  --shadow: 0 6px 24px rgb(20 20 20 / 0.08);
+  --focus: 0 0 0 3px rgb(158 27 34 / 0.25);
+
+  color-scheme: light;
+  --container: 1240px;
+  --header-h: 64px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Breakpoints (mobile-first): 480 / 768 / 1024 / 1280 — used directly in media queries. */
+
+/*
+ * Dark theme. Warm near-black surfaces (not pure black) keep the premium, jewellery-box feel.
+ * Brand red is lifted so red text and links stay readable on dark backgrounds (WCAG AA), while
+ * white text on red buttons still passes. Gold accents get brighter for the same reason.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --red-900: #4a0f13;
+  --red-800: #a82a31;
+  --red-700: #c4363e;
+  --red-600: #d6525a;
+  --red-50: #2a1517;
+  --gold-600: #d8b56f;
+  --gold-500: #c9a24f;
+  --gold-300: #e3cb94;
+  --gold-50: #231d13;
+  --black: #f2ece4; /* primary ink — light in dark mode */
+  --ink-800: #e0d9cf;
+  --ink-600: #b4aa9e;
+  --ink-400: #857b70;
+  --line: #2f2a26;
+  --line-strong: #433b35;
+  --bg: #121010;
+  --bg-warm: #181513;
+  --bg-muted: #211d1a;
+
+  --surface: #1b1816;
+  --surface-rgb: 27 24 22;
+  --on-black: #141210;
+  --accent-ink: #e0656b; /* 5.6:1 on dark surfaces; --red-700 stays for button fills */
+  --chrome: #0b0a09;
+  --site-bg: #121010;
+  --footer-bg: linear-gradient(180deg, #171412 0%, #100e0d 100%);
+  --line-rgb: 47 42 38;
+  --line-strong-rgb: 67 59 53;
+  --warm-rgb: 24 21 19;
+  --muted-rgb: 33 29 26;
+  --gold50-rgb: 35 29 19;
+  --blush-rgb: 42 21 23;
+  --shadow-rgb: 0 0 0;
+  --skeleton-mid: #2a2522;
+  --row-hover: #1f1b19;
+  --img-dim: brightness(0.92);
+
+  --success: #5fc48d;
+  --success-bg: #12261b;
+  --warning: #e2b257;
+  --warning-bg: #2a2112;
+  --danger: #f07a72;
+  --danger-bg: #2d1614;
+  --info: #72aee3;
+  --info-bg: #13212f;
+  --danger-line: #5a2622;
+  --success-line: #1f4a33;
+  --warning-line: #54401c;
+  --info-line: #23405c;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+  --focus: 0 0 0 3px rgb(196 54 62 / 0.45);
+}

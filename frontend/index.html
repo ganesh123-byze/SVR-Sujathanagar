@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SVR Collections — Fancy &amp; Fashion Accessories</title>
+    <meta name="description" content="Shop jewellery, handbags, hair accessories and gifts at SVR Collections." />
+    <meta name="theme-color" content="#9e1b22" />
+    <script>
+      /* Apply the saved / device theme before first paint (prevents a white flash in dark mode). */
+      (function () {
+        try {
+          var p = localStorage.getItem('svr-theme');
+          var dark = p === 'dark' || (p !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121010');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
