@@ -372,6 +372,21 @@ class OrderStatusHistory(Base):
     order: Mapped[Order] = relationship(back_populates="history")
 
 
+class NotificationLog(Base):
+    """One row per customer message attempt (WhatsApp), so the admin can see what was sent or why not."""
+
+    __tablename__ = "notification_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    channel: Mapped[str] = mapped_column(String(20))  # "whatsapp"
+    event: Mapped[str] = mapped_column(String(40))  # e.g. "shipped"
+    recipient: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12))  # sent | failed | skipped
+    detail: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = _now()
+
+
 class WebhookEvent(Base):
     """Processed gateway webhook ids, so a replayed webhook is ignored (idempotency)."""
 

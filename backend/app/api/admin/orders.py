@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
-from app.models import Order, OrderStatus, OrderStatusHistory, User
+from app.models import NotificationLog, Order, OrderStatus, OrderStatusHistory, User
 from app.schemas import AdminOrderOut, NoteIn, OrderSummaryOut, Paginated, RefundIn, ShippingInfoIn, StatusChangeIn
 from app.security import require_admin
 from app.services import notifications, orders, payments
@@ -102,6 +102,14 @@ def _detail(db: Session, order_id: int) -> AdminOrderOut:
 @router.get("/orders/{order_id}", response_model=AdminOrderOut)
 def get_order(order_id: int, db: Session = Depends(get_db)) -> AdminOrderOut:
     return _detail(db, order_id)
+
+
+@router.get("/orders/{order_id}/messages")
+def order_messages(order_id: int, db: Session = Depends(get_db)) -> list[dict]:
+    """Customer messages (WhatsApp) attempted for this order, newest first, with the reason for any failure."""
+    rows = db.query(NotificationLog).filter(NotificationLog.order_id == order_id).order_by(NotificationLog.id.desc()).all()
+    return [{"id": r.id, "channel": r.channel, "event": r.event, "recipient": r.recipient, "status": r.status,
+             "detail": r.detail, "created_at": r.created_at} for r in rows]
 
 
 @router.post("/orders/{order_id}/status", response_model=AdminOrderOut)

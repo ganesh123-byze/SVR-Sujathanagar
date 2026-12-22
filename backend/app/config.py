@@ -48,6 +48,18 @@ class Settings(BaseSettings):
     admin_notify_email: str = "owner@svrcollections.local"
     send_emails: bool = True
 
+    # WhatsApp order updates through Meta's WhatsApp Cloud API (message templates must be approved).
+    whatsapp_enabled: bool = False
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v21.0"
+    whatsapp_language: str = "en"
+    whatsapp_tpl_placed: str = "svr_order_placed"
+    whatsapp_tpl_update: str = "svr_order_update"
+    whatsapp_tpl_shipped: str = "svr_order_shipped"
+    whatsapp_tpl_refund: str = "svr_refund_issued"
+    whatsapp_tpl_payment_failed: str = "svr_payment_failed"
+
     # Unpaid online orders release their reserved stock after this many minutes.
     payment_hold_minutes: int = 30
 
@@ -60,6 +72,8 @@ class Settings(BaseSettings):
                 raise ValueError("The fake payment provider is not allowed in production")
             if not self.cookie_secure:
                 raise ValueError("SVR_COOKIE_SECURE must be true in production")
+        if self.whatsapp_enabled and not (self.whatsapp_token and self.whatsapp_phone_number_id):
+            raise ValueError("SVR_WHATSAPP_TOKEN and SVR_WHATSAPP_PHONE_NUMBER_ID are required to enable WhatsApp")
         if self.payment_provider == "razorpay" and self.env != "test":
             if not (self.razorpay_key_id and self.razorpay_key_secret):
                 raise ValueError("Razorpay keys are required when payment_provider=razorpay")

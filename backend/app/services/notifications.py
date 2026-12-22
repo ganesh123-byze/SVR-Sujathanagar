@@ -11,6 +11,7 @@ from email.message import EmailMessage
 
 from app.config import get_settings
 from app.models import Order
+from app.services import whatsapp
 
 log = logging.getLogger("svr.email")
 
@@ -99,6 +100,14 @@ def _order_table(order: Order) -> str:
     )
 
 
+def _url(order: Order) -> str:
+    return f"{get_settings().site_url}/order/{order.order_number}?t={order.access_token}"
+
+
+def _first_name(order: Order) -> str:
+    return (order.customer_name or "there").split()[0]
+
+
 def _order_link(order: Order) -> str:
     url = f"{get_settings().site_url}/order/{order.order_number}?t={order.access_token}"
     return (f"<p><a href='{html.escape(url)}' style='display:inline-block;background:#9e1b22;color:#fff;"
@@ -113,6 +122,8 @@ def order_placed(order: Order) -> None:
     send_email(order.email, f"Order {order.order_number} confirmed — SVR Collections", _layout("Thank you for your order", body))
     send_email(get_settings().admin_notify_email, f"New order {order.order_number} — {rupees(order.total)}",
                _layout(f"New order {order.order_number}", _order_table(order)))
+    whatsapp.send_template(order, "placed", get_settings().whatsapp_tpl_placed,
+                           [_first_name(order), order.order_number, rupees(order.total), _url(order)])
 
 
 def payment_failed(order: Order) -> None:
@@ -120,6 +131,8 @@ def payment_failed(order: Order) -> None:
             f"<b>{order.order_number}</b> in time, so it has not been placed and no items are reserved. "
             "If any amount was debited, it will be refunded automatically by your bank/payment provider.</p>")
     send_email(order.email, f"Payment not completed for {order.order_number}", _layout("Payment not completed", body))
+    whatsapp.send_template(order, "payment_failed", get_settings().whatsapp_tpl_payment_failed,
+                           [_first_name(order), order.order_number])
 
 
 def status_changed(order: Order) -> None:
@@ -133,6 +146,14 @@ def status_changed(order: Order) -> None:
     body = (f"<p>Hi {html.escape(order.customer_name)}, your order <b>{order.order_number}</b> is now "
             f"<b>{html.escape(label)}</b>.</p>{extra}{_order_link(order)}")
     send_email(order.email, f"Order {order.order_number}: {label}", _layout(f"Order update: {label}", body))
+    cfg = get_settings()
+    if order.status == "shipped":
+        whatsapp.send_template(order, order.status, cfg.whatsapp_tpl_shipped, [
+            _first_name(order), order.order_number, order.courier_name or "our courier partner",
+            order.tracking_number or "will be shared soon", _url(order)])
+    else:
+        whatsapp.send_template(order, order.status, cfg.whatsapp_tpl_update,
+                               [_first_name(order), order.order_number, label, _url(order)])
 
 
 def cancellation_requested(order: Order) -> None:
@@ -144,6 +165,8 @@ def refund_issued(order: Order, amount: int) -> None:
     body = (f"<p>Hi {html.escape(order.customer_name)}, a refund of <b>{rupees(amount)}</b> has been issued "
             f"for order <b>{order.order_number}</b>. It usually reaches your account in 5–7 working days.</p>")
     send_email(order.email, f"Refund issued for {order.order_number}", _layout("Refund issued", body))
+    whatsapp.send_template(order, "refunded", get_settings().whatsapp_tpl_refund,
+                           [_first_name(order), order.order_number, rupees(amount)])
 
 
 def low_stock(items: list[tuple[str, str, int]]) -> None:

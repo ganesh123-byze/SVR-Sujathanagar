@@ -8,6 +8,38 @@ import { useToast } from '../../context/app'
 import { STATUS_LABELS, dateTime, rupees, toPaise } from '../../lib/format'
 import { ConfirmModal, Field, PageHead, SaveButton } from './components'
 
+interface Msg { id: number; channel: string; event: string; recipient: string; status: 'sent' | 'failed' | 'skipped'; detail: string; created_at: string }
+
+/** WhatsApp messages sent to the customer for this order, and why any did not go through. */
+function MessagesCard({ orderId }: { orderId: string | undefined }) {
+  const { data } = useQuery({
+    queryKey: ['admin', 'order', orderId, 'messages'],
+    queryFn: () => api<Msg[]>(`/admin/orders/${orderId}/messages`),
+    refetchInterval: 6000,
+  })
+  return (
+    <div className="card">
+      <h2>Customer messages</h2>
+      {!data?.length ? <p className="muted small">No WhatsApp messages yet. One is sent when the order is placed and when it is confirmed, packed, shipped, delivered, cancelled or refunded.</p> : (
+        <ol className="timeline">
+          {data.map((m) => (
+            <li key={m.id}>
+              <div className="row wrap">
+                <span className={`pill ${m.status === 'sent' ? 'good' : m.status === 'failed' ? 'bad' : ''}`}>
+                  {m.status === 'sent' ? 'Sent' : m.status === 'failed' ? 'Failed' : 'Not sent'}
+                </span>
+                <b className="small">{(STATUS_LABELS[m.event] ?? m.event.replace(/_/g, ' '))}</b>
+                <span className="small muted">{dateTime(m.created_at)} · {m.recipient}</span>
+              </div>
+              {m.detail && <div className="small" style={{ marginTop: 4 }}>{m.detail}</div>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
 export default function OrderDetail() {
   const { id } = useParams()
   const qc = useQueryClient()
@@ -195,6 +227,8 @@ export default function OrderDetail() {
               <div><SaveButton busy={shipping.isPending}>Save shipping details</SaveButton></div>
             </form>
           </div>
+
+          <MessagesCard orderId={id} />
 
           <div className="card">
             <h2>History</h2>
