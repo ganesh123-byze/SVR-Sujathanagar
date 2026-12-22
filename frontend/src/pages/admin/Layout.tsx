@@ -14,6 +14,8 @@ const NAV: { to: string; label: string; end?: boolean; badge?: 'orders' }[] = [
   { to: '/admin/delivery', label: 'Delivery & PIN codes' },
   { to: '/admin/coupons', label: 'Coupons' },
   { to: '/admin/customers', label: 'Customers' },
+  { to: '/admin/reviews', label: 'Reviews' },
+  { to: '/admin/subscribers', label: 'Subscribers' },
   { to: '/admin/banners', label: 'Banners' },
   { to: '/admin/settings', label: 'Settings' },
 ]

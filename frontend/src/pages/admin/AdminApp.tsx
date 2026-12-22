@@ -16,6 +16,8 @@ import Categories from './Categories'
 import Delivery from './Delivery'
 import Coupons from './Coupons'
 import Customers from './Customers'
+import Reviews from './Reviews'
+import Subscribers from './Subscribers'
 import Banners from './Banners'
 import Settings from './Settings'
 
@@ -91,6 +93,8 @@ export default function AdminApp() {
         <Route index element={<Dashboard />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="analytics/products" element={<ProductAnalytics />} />
+        <Route path="reviews" element={<Reviews />} />
+        <Route path="subscribers" element={<Subscribers />} />
         <Route path="orders" element={<Orders />} />
         <Route path="orders/:id" element={<OrderDetail />} />
         <Route path="products" element={<Products />} />
