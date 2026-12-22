@@ -1,0 +1,178 @@
+"""DEVELOPMENT / DEMO ONLY: fake customers and back-dated orders so the dashboard has history.
+
+Everything here is invented. Demo customers use the reserved domain ``@example.com`` so they can
+be found and removed again (``seed-orders --reset``). Their passwords are random and unknown, so
+nobody can log in as them.
+"""
+
+import random
+import secrets
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models import (
+    Order, OrderItem, OrderStatus, OrderStatusHistory, Payment, PaymentStatus, Pincode, Product,
+    ProductVariant, Role, User,
+)
+from app.security import hash_password
+from app.services import store_settings
+
+IST = ZoneInfo("Asia/Kolkata")
+DEMO_DOMAIN = "@example.com"
+
+FIRST = ["Lakshmi", "Priya", "Anitha", "Sravani", "Divya", "Swathi", "Harika", "Keerthi", "Mounika", "Pooja",
+         "Sneha", "Ramya", "Bhavana", "Navya", "Deepika", "Madhavi", "Sirisha", "Kavya", "Aishwarya", "Meena",
+         "Srinidhi", "Padmaja", "Vasavi", "Rekha", "Jyothi", "Sandhya", "Manasa", "Tejaswini", "Uma", "Vani"]
+LAST = ["Reddy", "Rao", "Naidu", "Sharma", "Gupta", "Varma", "Kumar", "Chowdary", "Goud", "Yadav", "Patel", "Singh"]
+AREAS = [("Sujathnagar", "Hyderabad"), ("Kukatpally", "Hyderabad"), ("Madhapur", "Hyderabad"),
+         ("Ameerpet", "Hyderabad"), ("Gachibowli", "Hyderabad"), ("Secunderabad", "Hyderabad"),
+         ("Banjara Hills", "Hyderabad"), ("LB Nagar", "Hyderabad")]
+COURIERS = ["Delhivery", "DTDC", "India Post", "Blue Dart"]
+
+
+def _day_weight(d, n: int, i: int) -> float:
+    """Relative order volume for a day: steady growth, busier weekends, a couple of sale spikes."""
+    w = 1.0 + 1.2 * (i / max(n - 1, 1))
+    if d.weekday() >= 5:
+        w *= 1.5
+    if i % 17 == 9:
+        w *= 1.8
+    return w
+
+
+def reset_orders() -> None:
+    with SessionLocal() as db:
+        ids = [i for (i,) in db.execute(select(User.id).where(User.email.like(f"%{DEMO_DOMAIN}"), User.role == Role.customer.value))]
+        orders = db.scalars(select(Order).where(Order.user_id.in_(ids))).all()
+        for o in orders:
+            db.delete(o)
+        db.flush()
+        for u in db.scalars(select(User).where(User.id.in_(ids))):
+            db.delete(u)
+        db.commit()
+    print("Removed demo customers and their orders.")
+
+
+def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
+    rng = random.Random(seed)
+    with SessionLocal() as db:
+        if db.query(Order).filter(Order.email.like(f"%{DEMO_DOMAIN}")).count():
+            print("Demo orders already exist; use --reset to replace them.")
+            return
+        variants = [v for v in db.scalars(select(ProductVariant).where(ProductVariant.is_active.is_(True)))]
+        if not variants:
+            print("No products found. Run seed-demo first.")
+            return
+        products = {p.id: p for p in db.scalars(select(Product))}
+        pins = [p.pincode for p in db.scalars(select(Pincode).where(Pincode.is_active.is_(True)))] or ["500001"]
+        cfg = store_settings.get_all(db)
+        fee, threshold = int(cfg["delivery_fee"]), int(cfg["free_delivery_threshold"])
+
+        pwd = hash_password(secrets.token_urlsafe(24))
+        users = []
+        for i in range(customers):
+            name = f"{FIRST[i % len(FIRST)]} {rng.choice(LAST)}"
+            u = User(email=f"{name.lower().replace(' ', '.')}{i}{DEMO_DOMAIN}", full_name=name,
+                     phone=f"9{rng.randint(100000000, 999999999)}", password_hash=pwd, role=Role.customer.value)
+            db.add(u)
+            users.append(u)
+        db.flush()
+
+        today = datetime.now(IST).date()
+        dates = [today - timedelta(days=days - 1 - i) for i in range(days)]
+        weights = [_day_weight(d, days, i) for i, d in enumerate(dates)]
+        total_orders = int(days * 5.5)
+        per_day = [0] * days
+        for _ in range(total_orders):
+            per_day[rng.choices(range(days), weights)[0]] += 1
+
+        seq = 0
+        for i, d in enumerate(dates):
+            for _ in range(per_day[i]):
+                seq += 1
+                created = datetime.combine(d, datetime.min.time(), IST).replace(
+                    hour=rng.choices(range(8, 23), [1, 2, 3, 3, 3, 3, 3, 4, 4, 4, 5, 6, 6, 4, 2])[0],
+                    minute=rng.randint(0, 59), second=rng.randint(0, 59)).astimezone(UTC)
+                age = (datetime.now(UTC) - created).days
+                user = rng.choice(users)
+                area, city = rng.choice(AREAS)
+
+                lines, subtotal = [], 0
+                for v in rng.sample(variants, rng.choices([1, 2, 3], [60, 30, 10])[0]):
+                    qty = rng.choices([1, 2, 3], [75, 20, 5])[0]
+                    prod = products[v.product_id]
+                    img = prod.images[0].url if prod.images else None
+                    lines.append((v, prod, qty, img))
+                    subtotal += v.price * qty
+                discount = min(20000, subtotal // 10) if rng.random() < 0.15 else 0
+                delivery = 0 if subtotal - discount >= threshold else fee
+                total = subtotal - discount + delivery
+
+                cod = rng.random() < 0.35
+                roll = rng.random()
+                if age >= 8:
+                    status = (OrderStatus.cancelled if roll < 0.05 else OrderStatus.returned if roll < 0.08
+                              else OrderStatus.delivered)
+                elif age >= 4:
+                    status = OrderStatus.delivered if roll < 0.5 else OrderStatus.shipped if roll < 0.9 else OrderStatus.cancelled
+                elif age >= 2:
+                    status = OrderStatus.shipped if roll < 0.5 else OrderStatus.packed if roll < 0.8 else OrderStatus.processing
+                else:
+                    status = OrderStatus.placed if roll < 0.5 else OrderStatus.confirmed if roll < 0.8 else OrderStatus.processing
+
+                if status in (OrderStatus.cancelled,):
+                    pay = PaymentStatus.refunded if not cod else PaymentStatus.failed
+                elif status == OrderStatus.returned:
+                    pay = PaymentStatus.refunded
+                elif cod:
+                    pay = PaymentStatus.paid if status == OrderStatus.delivered else PaymentStatus.cod_pending
+                else:
+                    pay = PaymentStatus.paid
+
+                shipped = status in (OrderStatus.shipped, OrderStatus.delivered, OrderStatus.returned)
+                order = Order(
+                    order_number=f"TMP{seq}", access_token=secrets.token_urlsafe(32), user_id=user.id,
+                    status=status.value, payment_status=pay.value, payment_method="cod" if cod else "online",
+                    customer_name=user.full_name, email=user.email, phone=user.phone or "9000000000",
+                    address_line1=f"{rng.randint(1, 99)}-{rng.randint(1, 99)}/{rng.randint(1, 20)}, {area} Main Road",
+                    city=city, state="Telangana", pincode=rng.choice(pins),
+                    subtotal=subtotal, discount=discount, delivery_fee=delivery, total=total,
+                    coupon_code="WELCOME10" if discount else None,
+                    courier_name=rng.choice(COURIERS) if shipped else None,
+                    tracking_number=f"{rng.randint(10**9, 10**10 - 1)}" if shipped else None,
+                    stock_released=status == OrderStatus.cancelled,
+                    created_at=created, updated_at=created + timedelta(hours=rng.randint(1, 48)),
+                )
+                for v, prod, qty, img in lines:
+                    order.items.append(OrderItem(
+                        variant_id=v.id, product_id=prod.id, product_name=prod.name, variant_label=v.label,
+                        sku=v.sku, image_url=img, unit_price=v.price, quantity=qty, line_total=v.price * qty))
+                if not cod and pay != PaymentStatus.failed:
+                    order.payments.append(Payment(
+                        provider="fake", provider_order_id=f"order_demo{seq}", provider_payment_id=f"pay_demo{seq}",
+                        amount=total, status="refunded" if pay == PaymentStatus.refunded else "paid",
+                        created_at=created))
+                trail = [OrderStatus.placed]
+                for s in (OrderStatus.confirmed, OrderStatus.processing, OrderStatus.packed, OrderStatus.shipped,
+                          OrderStatus.delivered):
+                    if status in (OrderStatus.cancelled, OrderStatus.returned):
+                        break
+                    trail.append(s)
+                    if s == status:
+                        break
+                if status in (OrderStatus.cancelled, OrderStatus.returned):
+                    trail.append(status)
+                prev = None
+                for k, s in enumerate(trail):
+                    order.history.append(OrderStatusHistory(
+                        from_status=prev, to_status=s.value, actor="demo",
+                        created_at=created + timedelta(hours=6 * k)))
+                    prev = s.value
+                db.add(order)
+                db.flush()
+                order.order_number = f"SVR{10000 + order.id}"
+        db.commit()
+    print(f"Created {customers} demo customers and {seq} orders over the last {days} days.")

@@ -42,6 +42,12 @@ def main() -> None:
     s = sub.add_parser("seed-demo")
     s.add_argument("--reset", action="store_true",
                    help="delete existing products, categories and banners first (orders are kept)")
+    s.add_argument("--shared-images", action="store_true",
+                   help="reference the bundled /media/demo photos (use for hosts with ephemeral disks)")
+    o = sub.add_parser("seed-orders")
+    o.add_argument("--days", type=int, default=60)
+    o.add_argument("--customers", type=int, default=30)
+    o.add_argument("--reset", action="store_true", help="delete previously seeded demo customers and orders")
     args = parser.parse_args()
 
     if args.cmd == "create-admin":
@@ -49,11 +55,21 @@ def main() -> None:
     elif args.cmd == "seed-demo":
         if get_settings().env == "production":
             sys.exit("Refusing to seed demo data in production.")
+        import app.seed as seed_module
         from app.seed import reset, seed
 
+        seed_module.SHARED_ASSETS = args.shared_images
         if args.reset:
             reset()
         seed()
+    elif args.cmd == "seed-orders":
+        if get_settings().env == "production":
+            sys.exit("Refusing to seed demo orders in production.")
+        from app.seed_orders import reset_orders, seed_orders
+
+        if args.reset:
+            reset_orders()
+        seed_orders(days=args.days, customers=args.customers)
 
 
 if __name__ == "__main__":
