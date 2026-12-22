@@ -14,8 +14,8 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import (
-    Cart, CartItem, Order, OrderItem, OrderStatus, OrderStatusHistory, Payment, PaymentStatus, Pincode, Product,
-    ProductVariant, Role, User,
+    Cart, CartItem, NewsletterSubscriber, Order, OrderItem, OrderStatus, OrderStatusHistory, Payment, PaymentStatus, Pincode, Product,
+    ProductVariant, Review, Role, User,
 )
 from app.security import hash_password
 from app.services import store_settings
@@ -31,6 +31,73 @@ AREAS = [("Sujathnagar", "Hyderabad"), ("Kukatpally", "Hyderabad"), ("Madhapur",
          ("Ameerpet", "Hyderabad"), ("Gachibowli", "Hyderabad"), ("Secunderabad", "Hyderabad"),
          ("Banjara Hills", "Hyderabad"), ("LB Nagar", "Hyderabad")]
 COURIERS = ["Delhivery", "DTDC", "India Post", "Blue Dart"]
+
+# Review wording, grouped by star rating. Bodies may be empty on purpose: many real reviews are just stars.
+_JEWELLERY = ("earring", "jhumka", "bangle", "necklace", "haram", "mangalsutra", "tikka", "kada", "bracelet",
+              "stud", "pendant", "chain", "set")
+_REVIEWS = {
+    5: {
+        "title": ["Love it!", "Beautiful", "Worth every rupee", "Exactly as shown", "Gorgeous", "Highly recommend",
+                  "Perfect for the festival", "Great quality", "Very happy", "Loved the packing"],
+        "jewellery": ["Looks so rich and the finish is lovely. Got many compliments at the function.",
+                      "Light to wear all day and the colour is just like the photo.",
+                      "Packing was neat in a nice pouch. Perfect as a gift.",
+                      "Very good quality for this price. Will order again.",
+                      "Matches perfectly with my silk saree. Delivery was quick too."],
+        "clothing": ["The fabric is soft and the colour is exactly like the photo. Fits perfectly.",
+                     "Stitching is neat and the material feels premium. Very happy with it.",
+                     "Wore it for a family function and got lots of compliments. Delivered on time.",
+                     "Good quality for the price. Size chart was accurate.",
+                     "Lovely colour and the drape is beautiful."],
+        "other": ["Very good product, exactly as described. Delivery was quick.",
+                  "Nicely packed and good quality. Will buy again.",
+                  "Happy with the purchase. Great value for money."],
+    },
+    4: {
+        "title": ["Good", "Nice product", "Pretty good", "Happy with it", "Good value"],
+        "jewellery": ["Nice design and finish. The colour is slightly different from the photo but still pretty.",
+                      "Good quality. The hook is a little tight but it looks great once worn.",
+                      "Pretty and lightweight. Delivery took an extra day."],
+        "clothing": ["Fabric is good and the fit is nice. Colour is a shade lighter than the photo.",
+                     "Good product, stitching is fine. I would suggest ordering one size up.",
+                     "Looks nice and feels comfortable. Delivery was a day late."],
+        "other": ["Good product for the price. Packing could be a little better.",
+                  "Nice, as described. Delivery was fast."],
+    },
+    3: {
+        "title": ["Okay", "Average", "As expected"],
+        "jewellery": ["Looks fine but the shine is less than the photo. Okay for the price.",
+                      "Average quality. Good for occasional wear."],
+        "clothing": ["Fabric is average and the colour is a bit different from the photo.",
+                     "Fit was a little loose. Okay for the price."],
+        "other": ["It is okay. Nothing special but does the job."],
+    },
+    2: {
+        "title": ["Not great", "Disappointed"],
+        "jewellery": ["The finish started fading after two wears. Expected better."],
+        "clothing": ["The size is smaller than the chart says and the fabric is thin."],
+        "other": ["Quality is below what I expected for the price."],
+    },
+    1: {
+        "title": ["Poor", "Not as shown"],
+        "jewellery": ["Arrived with a loose stone and the colour is very different from the photo."],
+        "clothing": ["Colour and fabric are nothing like the photo. Very disappointed."],
+        "other": ["Not as described. Would not recommend."],
+    },
+}
+
+
+def _review_text(rng: random.Random, rating: int, product_name: str) -> tuple[str, str]:
+    kind = "jewellery" if any(w in product_name.lower() for w in _JEWELLERY) else (
+        "clothing" if any(w in product_name.lower() for w in ("saree", "kurti", "dress", "dupatta", "lehenga",
+                                                              "leggings", "choli", "anarkali")) else "other")
+    pool = _REVIEWS[rating]
+    title = rng.choice(pool["title"]) if rng.random() < 0.75 else ""
+    body = "" if rng.random() < 0.15 else rng.choice(pool[kind])
+    if body and rng.random() < 0.25:  # some longer, two-sentence reviews
+        extra = rng.choice(_REVIEWS[max(rating, 4)][kind]) if rating >= 4 else rng.choice(pool[kind])
+        body = body if extra == body else f"{body} {extra}"
+    return title, body
 
 
 def _day_weight(d, n: int, i: int) -> float:
@@ -51,13 +118,16 @@ def reset_orders() -> None:
         for o in db.scalars(select(Order).where(Order.id.in_(order_ids))):
             db.delete(o)
         db.flush()
+        db.query(Review).filter(Review.user_id.in_(ids)).delete(synchronize_session=False)
+        db.query(NewsletterSubscriber).filter(NewsletterSubscriber.email.like(f"%{DEMO_DOMAIN}")).delete(
+            synchronize_session=False)
         cart_ids = [i for (i,) in db.execute(select(Cart.id).where(Cart.token.like("demo-%")))]
         db.query(CartItem).filter(CartItem.cart_id.in_(cart_ids)).delete(synchronize_session=False)
         db.query(Cart).filter(Cart.id.in_(cart_ids)).delete(synchronize_session=False)
         for u in db.scalars(select(User).where(User.id.in_(ids))):
             db.delete(u)
         db.commit()
-    print("Removed demo customers and their orders.")
+    print("Removed demo customers, their orders, reviews and newsletter signups.")
 
 
 def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
@@ -95,6 +165,7 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
 
         # Customers join gradually, so the dashboard shows both new and returning buyers.
         join_day = [int(k * days * 0.85 / customers) for k in range(customers)]
+        delivered: list[tuple[User, Product, datetime]] = []
         seq = 0
         for i, d in enumerate(dates):
             active = [u for k, u in enumerate(users) if join_day[k] <= i]
@@ -178,6 +249,8 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
                         from_status=prev, to_status=s.value, actor="demo",
                         created_at=created + timedelta(hours=6 * k)))
                     prev = s.value
+                if status == OrderStatus.delivered:
+                    delivered.extend((user, prod, created) for _, prod, _, _ in lines)
                 db.add(order)
                 db.flush()
                 order.order_number = f"SVR{10000 + order.id}"
@@ -189,5 +262,25 @@ def seed_orders(days: int = 60, customers: int = 30, seed: int = 7) -> None:
             for v in rng.sample(variants, min(len(variants), rng.choice([1, 1, 2, 3]))):
                 cart.items.append(CartItem(variant_id=v.id, quantity=rng.choice([1, 1, 2])))
             db.add(cart)
+        # Reviews: customers rate some of what they received; one per customer per product.
+        rng.shuffle(delivered)
+        taken: set[tuple[int, int]] = set()
+        reviews = 0
+        for user, prod, ordered_at in delivered:
+            if reviews >= 120 or (user.id, prod.id) in taken or rng.random() > 0.45:
+                continue
+            taken.add((user.id, prod.id))
+            rating = rng.choices([5, 4, 3, 2, 1], [55, 30, 10, 3, 2])[0]
+            title, body = _review_text(rng, rating, prod.name)
+            when = min(datetime.now(UTC) - timedelta(hours=1),
+                       ordered_at + timedelta(days=rng.randint(3, 9), hours=rng.randint(0, 20)))
+            db.add(Review(product_id=prod.id, user_id=user.id, author_name=user.full_name.split()[0] + " " +
+                          user.full_name.split()[-1][0] + ".", rating=rating, title=title, body=body,
+                          verified_purchase=True, created_at=when))
+            reviews += 1
+        for k in range(40):
+            db.add(NewsletterSubscriber(email=f"subscriber{k + 1}{DEMO_DOMAIN}", source=rng.choice(["footer", "home", "checkout"]),
+                                        created_at=datetime.now(UTC) - timedelta(days=rng.randint(0, days - 1),
+                                                                                 hours=rng.randint(0, 23))))
         db.commit()
-    print(f"Created {customers} demo customers and {seq} orders over the last {days} days.")
+    print(f"Created {customers} demo customers and {seq} orders over the last {days} days, with {reviews} reviews.")

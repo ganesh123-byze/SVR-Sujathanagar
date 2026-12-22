@@ -136,3 +136,16 @@ class LoginRateLimiter:
 
 
 login_limiter = LoginRateLimiter()
+
+
+# Abuse limiters (in-process, like login_limiter). Every request counts, not only failures.
+review_limiter = LoginRateLimiter(max_attempts=10, window_seconds=3600)
+forgot_limiter = LoginRateLimiter(max_attempts=5, window_seconds=3600)
+newsletter_limiter = LoginRateLimiter(max_attempts=20, window_seconds=3600)
+
+
+def throttle(limiter: LoginRateLimiter, key: str) -> None:
+    """Count this request against `key` and reject it with 429 once the limit is reached."""
+    if len(limiter._prune(key)) >= limiter.max_attempts:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests. Please try again later.")
+    limiter.fail(key)

@@ -1,18 +1,34 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Cart, Role, User
-from app.schemas import LoginIn, PasswordChange, ProfileUpdate, RegisterIn, UserOut
+from app.services import notifications
+from app.config import get_settings
+from app.models import Cart, PasswordResetToken, Role, User
+from app.schemas import (
+    ForgotPasswordIn,
+    LoginIn,
+    PasswordChange,
+    ProfileUpdate,
+    RegisterIn,
+    ResetPasswordIn,
+    UserOut,
+)
 from app.security import (
     CART_COOKIE,
     clear_session,
+    forgot_limiter,
     ensure_csrf_cookie,
     get_current_user,
     get_optional_user,
     hash_password,
     issue_session,
     login_limiter,
+    throttle,
     verify_csrf,
     verify_password,
 )
@@ -117,4 +133,50 @@ def change_password(data: PasswordChange, response: Response, user: User = Depen
     user.password_hash = hash_password(data.new_password)
     db.commit()
     issue_session(response, user)
+    return {"ok": True}
+
+
+RESET_TOKEN_HOURS = 1
+
+
+def _hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+@router.post("/forgot-password")
+def forgot_password(data: ForgotPasswordIn, request: Request, background: BackgroundTasks,
+                    db: Session = Depends(get_db)) -> dict:
+    """Always answers ok, so the form cannot be used to find out which emails have accounts."""
+    email = data.email.strip().lower()
+    throttle(forgot_limiter, f"{request.client.host if request.client else 'unknown'}:{email}")
+    user = db.query(User).filter(User.email == email).one_or_none()
+    if user and user.is_active:
+        now = datetime.now(UTC)
+        db.query(PasswordResetToken).filter(
+            PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+        ).update({PasswordResetToken.used_at: now}, synchronize_session=False)
+        raw = secrets.token_urlsafe(32)
+        db.add(PasswordResetToken(user_id=user.id, token_hash=_hash_token(raw),
+                                  expires_at=now + timedelta(hours=RESET_TOKEN_HOURS)))
+        db.commit()
+        link = f"{get_settings().site_url.rstrip('/')}/reset-password?token={raw}"
+        background.add_task(notifications.password_reset, user.email, link)
+    return {"ok": True}
+
+
+@router.post("/reset-password")
+def reset_password(data: ResetPasswordIn, db: Session = Depends(get_db)) -> dict:
+    now = datetime.now(UTC)
+    token = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token_hash == _hash_token(data.token)).one_or_none()
+    if token is None or token.used_at is not None or token.expires_at <= now:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired.")
+    user = db.get(User, token.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired.")
+    user.password_hash = hash_password(data.new_password)
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+    ).update({PasswordResetToken.used_at: now}, synchronize_session=False)
+    db.commit()
     return {"ok": True}

@@ -138,6 +138,8 @@ class ProductCard(BaseModel):
     in_stock: bool
     has_variants: bool
     category_slug: str | None
+    rating_avg: float | None = None
+    rating_count: int = 0
 
 
 class ProductDetail(BaseModel):
@@ -152,6 +154,8 @@ class ProductDetail(BaseModel):
     meta_title: str | None
     meta_description: str | None
     related: list[ProductCard]
+    rating_avg: float | None = None
+    rating_count: int = 0
 
 
 class Paginated(BaseModel):
@@ -599,3 +603,28 @@ class CustomerOut(ORM):
     created_at: datetime
     order_count: int = 0
     total_spent: int = 0
+
+
+# ---------------------------------------------------------------- reviews / newsletter / password reset
+class ReviewIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    title: str = Field(default="", max_length=120)
+    body: str = Field(default="", max_length=2000)
+
+
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class NewsletterIn(BaseModel):
+    email: EmailStr
+    source: str = Field(default="", max_length=40)
+
+
+class VisibilityIn(BaseModel):
+    is_visible: bool

@@ -11,7 +11,7 @@ import unicodedata
 from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Category, Order, OrderItem, Product, ProductVariant
+from app.models import Category, Order, OrderItem, Product, ProductVariant, Review
 from app.schemas import ProductCard
 from app.services.orders import SALE_STATUSES
 
@@ -98,7 +98,19 @@ def sales_subquery():
     )
 
 
-def to_card(product: Product) -> ProductCard:
+def rating_stats(db: Session, product_ids: list[int]) -> dict[int, tuple[float, int]]:
+    """{product_id: (average rounded to 1 decimal, count)} over visible reviews, in one grouped query."""
+    if not product_ids:
+        return {}
+    rows = db.execute(
+        select(Review.product_id, func.avg(Review.rating), func.count(Review.id))
+        .where(Review.product_id.in_(product_ids), Review.is_visible.is_(True))
+        .group_by(Review.product_id)
+    ).all()
+    return {pid: (round(float(avg), 1), int(n)) for pid, avg, n in rows}
+
+
+def to_card(product: Product, rating: tuple[float, int] | None = None) -> ProductCard:
     variants = [v for v in product.variants if v.is_active]
     in_stock = [v for v in variants if v.stock > 0]
     pick = min(in_stock or variants, key=lambda v: v.price)
@@ -116,6 +128,8 @@ def to_card(product: Product) -> ProductCard:
         in_stock=bool(in_stock),
         has_variants=len(variants) > 1,
         category_slug=product.category.slug if product.category else None,
+        rating_avg=rating[0] if rating else None,
+        rating_count=rating[1] if rating else 0,
     )
 
 
@@ -127,7 +141,8 @@ def load_cards(db: Session, stmt: Select) -> list[ProductCard]:
         .unique()
         .all()
     )
-    return [to_card(p) for p in products]
+    stats = rating_stats(db, [p.id for p in products])
+    return [to_card(p, stats.get(p.id)) for p in products]
 
 
 def search_condition(q: str):

@@ -152,3 +152,12 @@ def low_stock(items: list[tuple[str, str, int]]) -> None:
     rows = "".join(f"<li>{html.escape(name)} ({html.escape(sku)}): <b>{stock}</b> left</li>" for name, sku, stock in items)
     send_email(get_settings().admin_notify_email, "Low stock alert — SVR Collections",
                _layout("Low stock alert", f"<ul>{rows}</ul>"))
+
+
+def password_reset(email: str, link: str) -> None:
+    body = (f"<p>We received a request to reset your SVR Collections password.</p>"
+            f"<p><a href='{html.escape(link)}' style='background:#9e1b22;color:#fff;padding:12px 22px;"
+            f"text-decoration:none;display:inline-block'>Choose a new password</a></p>"
+            f"<p style='font-size:13px;color:#666'>This link works once and expires in 1 hour. "
+            f"If you did not ask for this, you can ignore this email; your password will not change.</p>")
+    send_email(email, "Reset your SVR Collections password", _layout("Reset your password", body))

@@ -19,7 +19,9 @@ from sqlalchemy import text  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Category, Pincode, Product, ProductVariant, Role, User  # noqa: E402
-from app.security import CSRF_COOKIE, hash_password, login_limiter  # noqa: E402
+from app.security import (
+    CSRF_COOKIE, forgot_limiter, hash_password, login_limiter, newsletter_limiter, review_limiter,
+)  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -36,7 +38,8 @@ def _clean():
     tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
-    login_limiter._failures.clear()
+    for limiter in (login_limiter, forgot_limiter, newsletter_limiter, review_limiter):
+        limiter._failures.clear()
 
 
 @pytest.fixture

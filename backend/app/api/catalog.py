@@ -124,6 +124,7 @@ def product_detail(slug: str, db: Session = Depends(get_db)) -> ProductDetail:
         related_stmt = related_stmt.where(Product.category_id == product.category_id)
     related = catalog.load_cards(db, related_stmt.order_by(Product.created_at.desc()).limit(8))
 
+    rating = catalog.rating_stats(db, [product.id]).get(product.id)
     variants = [
         PublicVariantOut(
             id=v.id, sku=v.sku, label=v.label, options=v.options or {}, regular_price=v.regular_price,
@@ -139,6 +140,7 @@ def product_detail(slug: str, db: Session = Depends(get_db)) -> ProductDetail:
         images=[ImageOut.model_validate(i) for i in product.images],
         variants=variants, meta_title=product.meta_title, meta_description=product.meta_description,
         related=related,
+        rating_avg=rating[0] if rating else None, rating_count=rating[1] if rating else 0,
     )
 
 
