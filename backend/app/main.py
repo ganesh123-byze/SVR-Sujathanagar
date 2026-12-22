@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
@@ -67,6 +68,8 @@ for r in (auth.router, catalog.router, cart.router, checkout.router, checkout.we
     app.include_router(r, prefix="/api")
 
 settings.media_dir.mkdir(parents=True, exist_ok=True)
+# Bundled demo photos ship with the code, so they survive redeploys on hosts with ephemeral disks.
+app.mount("/media/demo", StaticFiles(directory=Path(__file__).parent / "demo_assets"), name="media-demo")
 app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
 
 

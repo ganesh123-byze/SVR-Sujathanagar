@@ -18,7 +18,12 @@ from app.services.catalog import slugify
 ASSETS = Path(__file__).parent / "demo_assets"
 
 
+SHARED_ASSETS = False  # True: point at the bundled /media/demo files instead of copying into media_dir
+
+
 def _img(name: str, folder: str) -> str:
+    if SHARED_ASSETS:
+        return f"/media/demo/{name}.jpg"
     return media.save_image((ASSETS / f"{name}.jpg").read_bytes(), folder)
 
 
