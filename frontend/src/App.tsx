@@ -10,6 +10,8 @@ import CheckoutPage from './pages/store/CheckoutPage'
 import OrderPage from './pages/store/OrderPage'
 import { AccountPage, LoginPage, RegisterPage } from './pages/store/Account'
 import InfoPage from './pages/store/InfoPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/store/Recover'
+import WishlistPage from './pages/store/Wishlist'
 import NotFound from './pages/store/NotFound'
 
 // Admin code is split into its own bundle; customers never download it.
@@ -62,6 +64,9 @@ export default function App() {
           <Route path="order/:number" element={<OrderPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="wishlist" element={<WishlistPage />} />
           <Route path="account/*" element={<AccountPage />} />
           <Route path="pages/:page" element={<InfoPage />} />
           <Route path="*" element={<NotFound />} />

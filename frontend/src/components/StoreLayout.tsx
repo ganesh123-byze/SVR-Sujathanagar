@@ -5,16 +5,19 @@ import { api } from '../api/client'
 import type { Category } from '../api/types'
 import { useAuth, useCart, useStoreSettings } from '../context/app'
 import { ThemeToggle } from '../context/theme'
+import { useWishlist } from '../lib/localList'
+import { NewsletterForm, WhatsAppButton } from './engage'
 import Logo from './Logo'
 import '../styles/store.css'
 
-function Icon({ name }: { name: 'search' | 'bag' | 'user' | 'menu' | 'close' }) {
+function Icon({ name }: { name: 'search' | 'bag' | 'user' | 'menu' | 'close' | 'heart' }) {
   const paths: Record<string, string> = {
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4.3-4.3',
     bag: 'M6 8h12l-1 12H7L6 8Zm3 0V6a3 3 0 0 1 6 0v2',
     user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
     menu: 'M4 7h16M4 12h16M4 17h16',
     close: 'M6 6l12 12M18 6 6 18',
+    heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
   }
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
@@ -31,6 +34,7 @@ export function useCategories() {
 function Header() {
   const { cart } = useCart()
   const { user } = useAuth()
+  const { items: saved } = useWishlist()
   const { data: settings } = useStoreSettings()
   const { data: categories } = useCategories()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -75,6 +79,10 @@ function Header() {
             <Link to={user ? '/account' : '/login'} className="icon-btn" aria-label="Account">
               <Icon name="user" />
               <span className="only-desktop small">{user ? user.full_name.split(' ')[0] : 'Sign in'}</span>
+            </Link>
+            <Link to="/wishlist" className="icon-btn cart-btn" aria-label={`Wishlist, ${saved.length} saved`}>
+              <Icon name="heart" />
+              {saved.length > 0 && <span className="cart-count">{saved.length > 99 ? '99+' : saved.length}</span>}
             </Link>
             <Link to="/cart" className="icon-btn cart-btn" aria-label={`Cart, ${count} items`}>
               <Icon name="bag" />
@@ -131,6 +139,7 @@ function Header() {
                 )
               })}
               <hr />
+              <Link to="/wishlist">My wishlist{saved.length > 0 ? ` (${saved.length})` : ''}</Link>
               <Link to={user ? '/account' : '/login'}>{user ? 'My account' : 'Sign in / Register'}</Link>
               <Link to="/pages/contact">Contact us</Link>
               <ThemeToggle className="drawer-theme" withLabel />
@@ -208,7 +217,10 @@ function Footer() {
             </ul>
           </nav>
           <div>
-            <h3 className="footer-title">Get in touch</h3>
+            <h3 className="footer-title">Get offers &amp; new arrivals</h3>
+            <p className="small muted" style={{ margin: '0 0 var(--s-3)' }}>Join our list for festive offers and new collections. No spam.</p>
+            <NewsletterForm source="footer" />
+            <h3 className="footer-title" style={{ marginTop: 'var(--s-5)' }}>Get in touch</h3>
             <ul className="footer-contact">
               {s?.store_address && <li><FI d={FIcon.pin} /><span>{s.store_address}</span></li>}
               {s?.store_phone && <li><FI d={FIcon.phone} /><a href={`tel:${s.store_phone}`}>{s.store_phone}</a></li>}
@@ -248,6 +260,7 @@ export default function StoreLayout() {
         <Outlet />
       </main>
       <Footer />
+      <WhatsAppButton />
     </div>
   )
 }

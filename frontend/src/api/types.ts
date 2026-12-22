@@ -33,6 +33,8 @@ export interface ProductCard {
   in_stock: boolean
   has_variants: boolean
   category_slug: string | null
+  rating_avg?: number | null
+  rating_count?: number
 }
 
 export interface Paginated<T> {
@@ -74,6 +76,8 @@ export interface ProductDetail {
   meta_title: string | null
   meta_description: string | null
   related: ProductCard[]
+  rating_avg?: number | null
+  rating_count?: number
 }
 
 export interface Banner {
@@ -424,4 +428,57 @@ export interface Insight {
   tone: 'good' | 'bad' | 'info'
   text: string
   link: string
+}
+
+export interface Review {
+  id: number
+  author_name: string
+  rating: number
+  title: string
+  body: string
+  created_at: string
+  verified_purchase: boolean
+}
+
+export interface ReviewList {
+  summary: { avg: number | null; count: number; distribution: Record<string, number> }
+  items: Review[]
+  total: number
+  page: number
+  pages: number
+  can_review: boolean
+  my_review: Review | null
+}
+
+export interface FeaturedReview extends Review {
+  product_name: string
+  product_slug: string
+}
+
+export interface AdminReview {
+  id: number
+  product_id: number
+  product_name: string
+  author_name: string
+  user_email: string | null
+  rating: number
+  title: string
+  body: string
+  verified_purchase: boolean
+  is_visible: boolean
+  created_at: string
+}
+
+export interface Subscriber {
+  id: number
+  email: string
+  source: string
+  created_at: string
+}
+
+export interface PageOf<T> {
+  items: T[]
+  total: number
+  page: number
+  pages: number
 }

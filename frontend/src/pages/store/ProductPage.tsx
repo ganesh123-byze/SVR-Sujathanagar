@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
 import type { ProductDetail, PublicVariant } from '../../api/types'
 import { PincodeChecker, Price, ProductGrid, QtyStepper } from '../../components/product'
+import { HeartButton, RatingLine } from '../../components/engage'
+import Reviews from '../../components/Reviews'
 import RichText from '../../components/RichText'
 import { EmptyState, ErrorState, PageLoader, useSeo } from '../../components/ui'
 import { useCart, useToast } from '../../context/app'
+import { useRecentlyViewed } from '../../lib/localList'
 
 /** Option axes (e.g. Colour, Size) derived from the variants' option maps. */
 function useOptionAxes(variants: PublicVariant[]) {
@@ -36,6 +39,20 @@ export default function ProductPage() {
   const [selected, setSelected] = useState<Record<string, string>>({})
   const [qty, setQty] = useState(1)
   const axes = useOptionAxes(p?.variants ?? [])
+  const { record } = useRecentlyViewed()
+  useEffect(() => {
+    if (!p) return
+    const v = p.variants.find((x) => x.in_stock) ?? p.variants[0]
+    if (!v) return
+    record({
+      id: p.id, name: p.name, slug: p.slug, image_url: p.images[0]?.url ?? null, image_alt: p.images[0]?.alt_text || p.name,
+      price: v.price, regular_price: v.regular_price,
+      discount_percent: v.regular_price > v.price ? Math.round(((v.regular_price - v.price) * 100) / v.regular_price) : 0,
+      in_stock: p.variants.some((x) => x.in_stock), has_variants: p.variants.length > 1,
+      category_slug: p.category?.slug ?? null, rating_avg: p.rating_avg, rating_count: p.rating_count,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p?.id])
 
   useSeo(p?.meta_title || p?.name, p?.meta_description || p?.description?.slice(0, 160))
 
@@ -108,7 +125,17 @@ export default function ProductPage() {
 
         <div className="pdp-info">
           <div>
-            <h1>{p.name}</h1>
+            <div className="row-between" style={{ alignItems: 'flex-start', gap: 12 }}>
+              <h1>{p.name}</h1>
+              <HeartButton className="big" product={{
+                id: p.id, name: p.name, slug: p.slug, image_url: p.images[0]?.url ?? null, image_alt: p.name,
+                price: display.price, regular_price: display.regular_price, discount_percent: 0,
+                in_stock: p.variants.some((x) => x.in_stock), has_variants: p.variants.length > 1,
+                category_slug: p.category?.slug ?? null, rating_avg: p.rating_avg, rating_count: p.rating_count }} />
+            </div>
+            {!!p.rating_count && (
+              <a href="#reviews" style={{ textDecoration: 'none' }}><RatingLine avg={p.rating_avg} count={p.rating_count} /></a>
+            )}
             <p className="pdp-meta" style={{ marginTop: 6 }}>SKU: {display.sku}</p>
           </div>
           <div>
@@ -166,6 +193,8 @@ export default function ProductPage() {
           </details>
         </div>
       </div>
+
+      <Reviews slug={p.slug} />
 
       {p.related.length > 0 && (
         <section className="section">

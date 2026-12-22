@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import type { Banner, ProductCard as Card } from '../../api/types'
+import type { Banner, FeaturedReview, ProductCard as Card } from '../../api/types'
+import { NewsletterForm, Stars } from '../../components/engage'
 import { ProductCard, ProductGrid } from '../../components/product'
 import { useCategories } from '../../components/StoreLayout'
 import { useSeo } from '../../components/ui'
 import { useStoreSettings } from '../../context/app'
 import { rupees } from '../../lib/format'
+import { useRecentlyViewed } from '../../lib/localList'
 
 /* ---------------------------------------------------------------- icons (inline, decorative) */
 const Icon = {
@@ -27,6 +29,47 @@ function Svg({ children, size = 22 }: { children: ReactNode; size?: number }) {
       strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {children}
     </svg>
+  )
+}
+
+
+/* ---------------------------------------------------------------- testimonials + recently viewed */
+function Testimonials() {
+  const { data } = useQuery({ queryKey: ['reviews', 'featured'], queryFn: () => api<FeaturedReview[]>('/reviews/featured'), staleTime: 300_000 })
+  if (!data || data.length < 3) return null
+  return (
+    <section className="section section-warm">
+      <div className="container">
+        <SectionHead eyebrow="Happy customers" title="What our customers say" center />
+        <div className="testimonials">
+          {data.slice(0, 3).map((r) => (
+            <figure className="testimonial" key={r.id} style={{ margin: 0 }}>
+              <Stars value={r.rating} size={16} />
+              <blockquote>“{r.body.length > 180 ? `${r.body.slice(0, 177)}…` : r.body}”</blockquote>
+              <figcaption className="small">
+                <b>{r.author_name}</b>{r.verified_purchase && <span className="verified"> · ✔ Verified purchase</span>}
+                <div className="muted"><Link className="link" to={`/product/${r.product_slug}`}>{r.product_name}</Link></div>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function RecentlyViewed() {
+  const { items } = useRecentlyViewed()
+  if (items.length < 2) return null
+  return (
+    <section className="section">
+      <div className="container">
+        <SectionHead eyebrow="Pick up where you left off" title="Recently viewed" />
+        <div className="rail">
+          {items.slice(0, 8).map((p) => <div className="rail-item" key={p.id}><ProductCard p={p} /></div>)}
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -301,6 +344,9 @@ export default function Home() {
 
       <Collection title="Best sellers" eyebrow="Loved by customers" path="/collections/best-sellers?limit=8" link="/shop?sort=popular" count={4} />
 
+      <Testimonials />
+      <RecentlyViewed />
+
       <section className="offer-band">
         <img className="offer-bg" src="/images/offer-bg.webp" alt="" loading="lazy" />
         <div className="container offer-inner">
@@ -328,6 +374,15 @@ export default function Home() {
               <a className="btn btn-outline btn-sm" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="news-band">
+        <div className="container">
+          <span className="eyebrow">Stay in the loop</span>
+          <h2 className="section-title">Festive offers &amp; new arrivals, first</h2>
+          <p className="muted">Join our list. We only write when we have something worth sharing.</p>
+          <NewsletterForm source="home" />
         </div>
       </section>
     </div>

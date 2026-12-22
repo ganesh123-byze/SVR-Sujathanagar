@@ -51,6 +51,7 @@ export function LoginPage() {
           <label htmlFor="password">Password</label>
           <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
+        <p className="small" style={{ textAlign: 'right', margin: 0 }}><Link className="link" to="/forgot-password">Forgot password?</Link></p>
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="small muted" style={{ textAlign: 'center' }}>
           New here? <Link className="link" to={`/register${sp.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link>

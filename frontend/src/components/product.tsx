@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { ProductCard as Card, Serviceability } from '../api/types'
 import { useCart } from '../context/app'
 import { rupees } from '../lib/format'
+import { HeartButton, RatingLine } from './engage'
 
 export function Price({ price, regular, size = 'md' }: { price: number; regular?: number; size?: 'md' | 'lg' }) {
   const discount = regular && regular > price ? Math.round(((regular - price) * 100) / regular) : 0
@@ -22,6 +23,7 @@ export function Price({ price, regular, size = 'md' }: { price: number; regular?
 
 export function ProductCard({ p }: { p: Card }) {
   return (
+    <div className="pcard-wrap">
     <Link to={`/product/${p.slug}`} className="pcard">
       <div className="pcard-img">
         {p.image_url ? (
@@ -34,10 +36,13 @@ export function ProductCard({ p }: { p: Card }) {
       </div>
       <div className="pcard-body">
         <h3 className="pcard-name">{p.name}</h3>
+        <RatingLine avg={p.rating_avg} count={p.rating_count} />
         <Price price={p.price} regular={p.regular_price} />
         {p.has_variants && <span className="small muted">More options</span>}
       </div>
     </Link>
+    <HeartButton product={p} />
+    </div>
   )
 }
 
