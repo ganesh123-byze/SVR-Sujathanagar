@@ -6,6 +6,7 @@ import { Alert, PageLoader, Spinner, errorMessage, useSeo } from '../../componen
 import { useAuth } from '../../context/app'
 import Layout from './Layout'
 import Dashboard from './Dashboard'
+import Analytics from './Analytics'
 import Orders from './Orders'
 import OrderDetail from './OrderDetail'
 import Products from './Products'
@@ -87,6 +88,7 @@ export default function AdminApp() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="analytics" element={<Analytics />} />
         <Route path="orders" element={<Orders />} />
         <Route path="orders/:id" element={<OrderDetail />} />
         <Route path="products" element={<Products />} />

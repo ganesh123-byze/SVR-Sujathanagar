@@ -6,6 +6,7 @@ import { ThemeToggle } from '../../context/theme'
 
 const NAV: { to: string; label: string; end?: boolean; badge?: 'orders' }[] = [
   { to: '/admin', label: 'Dashboard', end: true },
+  { to: '/admin/analytics', label: 'Analytics' },
   { to: '/admin/orders', label: 'Orders', badge: 'orders' },
   { to: '/admin/products', label: 'Products' },
   { to: '/admin/categories', label: 'Categories' },

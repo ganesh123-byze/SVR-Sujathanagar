@@ -372,3 +372,26 @@ export interface Dashboard {
   low_stock: { variant_id: number; product_id: number; product_name: string; label: string; sku: string; stock: number; threshold: number }[]
   recent_orders: { id: number; order_number: string; customer_name: string; total: number; status: OrderStatus; payment_status: string; created_at: string }[]
 }
+
+export interface Analytics {
+  days: number
+  kpis: {
+    orders: number; sales: number; aov: number
+    sales_change: number | null; orders_change: number | null; aov_change: number | null
+    customers: number; new_customers: number; returning_customers: number
+    discount_given: number; cancel_return_rate: number
+  }
+  daily: { date: string; orders: number; sales: number }[]
+  top_products: { product_id: number | null; name: string; units: number; revenue: number }[]
+  categories: { name: string; sales: number }[]
+  weekday: { label: string; orders: number; sales: number }[]
+  hours: { hour: number; orders: number; sales: number }[]
+  payment: { label: string; orders: number; sales: number }[]
+  cities: { label: string; orders: number; sales: number }[]
+  top_customers: { name: string; email: string; orders: number; spent: number }[]
+  abandoned: {
+    count: number
+    value: number
+    carts: { customer: string; email: string | null; items: number; value: number; last_active: string }[]
+  }
+}

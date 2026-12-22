@@ -1,11 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import type { Dashboard } from '../../api/types'
+import type { Analytics, Dashboard } from '../../api/types'
 
 export function useDashboard(days = 30) {
   return useQuery({
     queryKey: ['admin', 'dashboard', days],
     queryFn: () => api<Dashboard>(`/admin/dashboard?days=${days}`),
     refetchInterval: 60_000,
+  })
+}
+
+export function useAnalytics(days: number) {
+  return useQuery({
+    queryKey: ['admin', 'analytics', days],
+    queryFn: () => api<Analytics>(`/admin/analytics?days=${days}`),
+    refetchInterval: 120_000,
   })
 }
