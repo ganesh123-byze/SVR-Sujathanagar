@@ -2488,3 +2488,12 @@
 @media (max-width: 899px) { html:has(.sticky-buy) .wa-float { bottom: 88px; } }
 .pdp-actions { display: flex; gap: var(--s-2); align-items: center; }
 .pdp-actions .buy-row { flex: 1; }
+
+/* Indian mobile number field */
+.phone-wrap { position: relative; display: flex; align-items: stretch; }
+.phone-prefix {
+  display: grid; place-items: center; padding: 0 12px; border: 1px solid var(--line-strong); border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm); background: var(--bg-muted); color: var(--ink-600); font-size: var(--fs-sm);
+}
+.phone-input { border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1; min-width: 0; letter-spacing: 0.04em; }
+.phone-ok { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #1a7f37; font-weight: 700; }

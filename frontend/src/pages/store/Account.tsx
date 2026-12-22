@@ -5,7 +5,9 @@ import { api } from '../../api/client'
 import type { OrderSummary, User } from '../../api/types'
 import { Alert, EmptyState, ErrorState, PageLoader, StatusBadge, errorMessage, fieldError, useSeo } from '../../components/ui'
 import { useAuth, useToast } from '../../context/app'
+import PhoneInput from '../../components/PhoneInput'
 import { date, rupees } from '../../lib/format'
+import { phoneError, sanitizePhoneInput } from '../../lib/phone'
 
 function safeNext(next: string | null): string {
   // Only allow same-site relative paths (prevents open-redirects).
@@ -67,6 +69,7 @@ export function RegisterPage() {
   const [sp] = useSearchParams()
   const navigate = useNavigate()
   const [f, setF] = useState({ full_name: '', email: '', phone: '', password: '' })
+  const [phoneTouched, setPhoneTouched] = useState(false)
   const [err, setErr] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const next = safeNext(sp.get('next'))
@@ -75,6 +78,7 @@ export function RegisterPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setErr(null)
+    if (phoneError(f.phone)) { setPhoneTouched(true); document.getElementById('r-phone')?.focus(); return }
     setBusy(true)
     try {
       await api<User>('/auth/register', { method: 'POST', body: f })
@@ -101,7 +105,8 @@ export function RegisterPage() {
         {!!err && !Object.keys((err as { fieldErrors?: object }).fieldErrors ?? {}).length && <Alert>{errorMessage(err)}</Alert>}
         {field('full_name', 'Full name', { autoComplete: 'name' })}
         {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
-        {field('phone', 'Mobile number', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
+        <PhoneInput id="r-phone" value={f.phone} showError={phoneTouched} error={fieldError(err, 'phone') || undefined}
+          onChange={(v) => setF({ ...f, phone: v })} />
         {field('password', 'Password', { type: 'password', autoComplete: 'new-password', minLength: 8 })}
         <span className="field-hint">At least 8 characters.</span>
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
@@ -131,7 +136,8 @@ function MyOrders() {
 function Profile({ user }: { user: User }) {
   const toast = useToast()
   const { refresh } = useAuth()
-  const [p, setP] = useState({ full_name: user.full_name, phone: user.phone ?? '' })
+  const [p, setP] = useState({ full_name: user.full_name, phone: sanitizePhoneInput(user.phone ?? '') })
+  const [pTouched, setPTouched] = useState(false)
   const [pw, setPw] = useState({ current_password: '', new_password: '' })
   const [err, setErr] = useState<unknown>(null)
   const [pwErr, setPwErr] = useState('')
@@ -139,6 +145,7 @@ function Profile({ user }: { user: User }) {
   const save = async (e: FormEvent) => {
     e.preventDefault()
     setErr(null)
+    if (phoneError(p.phone)) { setPTouched(true); document.getElementById('pf-phone')?.focus(); return }
     try {
       await api('/auth/me', { method: 'PUT', body: p })
       await refresh()
@@ -165,9 +172,8 @@ function Profile({ user }: { user: User }) {
         <p className="small muted">{user.email}</p>
         <div className="field"><label htmlFor="pf-name">Full name</label>
           <input id="pf-name" className="input" value={p.full_name} onChange={(e) => setP({ ...p, full_name: e.target.value })} /></div>
-        <div className="field"><label htmlFor="pf-phone">Mobile</label>
-          <input id="pf-phone" className="input" value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value })} aria-invalid={!!fieldError(err, 'phone')} />
-          {fieldError(err, 'phone') && <span className="field-error">{fieldError(err, 'phone')}</span>}</div>
+        <PhoneInput id="pf-phone" label="Mobile" value={p.phone} showError={pTouched} error={fieldError(err, 'phone') || undefined}
+          onChange={(v) => setP({ ...p, phone: v })} />
         <button className="btn btn-dark" style={{ alignSelf: 'flex-start' }}>Save</button>
       </form>
       <form className="card stack" onSubmit={changePw}>

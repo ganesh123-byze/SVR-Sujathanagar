@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
 import type { CheckoutResult, Serviceability } from '../../api/types'
+import PhoneInput from '../../components/PhoneInput'
 import { EmptyState, PageLoader, useSeo } from '../../components/ui'
 import { useAuth, useCart, useStoreSettings } from '../../context/app'
 import { INDIAN_STATES } from '../../lib/format'
+import { phoneError, sanitizePhoneInput } from '../../lib/phone'
 import { CouponBox, SummaryRows } from './CartPage'
 
 type Form = {
@@ -27,7 +29,8 @@ function validate(f: Form): Partial<Record<keyof Form, string>> {
   const e: Partial<Record<keyof Form, string>> = {}
   if (f.customer_name.trim().length < 2) e.customer_name = 'Please enter your full name'
   if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Please enter a valid email address'
-  if (!/^[6-9]\d{9}$/.test(f.phone.replace(/\D/g, '').slice(-10))) e.phone = 'Enter a valid 10-digit mobile number'
+  const phone = phoneError(f.phone)
+  if (phone) e.phone = phone
   if (f.address_line1.trim().length < 3) e.address_line1 = 'Please enter your house / flat and street'
   if (f.city.trim().length < 2) e.city = 'Please enter your city'
   if (!f.state) e.state = 'Please select your state'
@@ -57,7 +60,7 @@ export default function CheckoutPage() {
       ...f,
       customer_name: f.customer_name || user?.full_name || '',
       email: f.email || user?.email || '',
-      phone: f.phone || user?.phone || '',
+      phone: f.phone || sanitizePhoneInput(user?.phone ?? ''),
       pincode: f.pincode || cart?.pincode || '',
     }))
   }, [user, cart?.pincode])
@@ -158,7 +161,9 @@ export default function CheckoutPage() {
             <h2><span className="step-num">1</span> Contact</h2>
             <div className="grid-2">
               {input('customer_name', 'Full name', { autoComplete: 'name' })}
-              {input('phone', 'Mobile number', { autoComplete: 'tel', inputMode: 'tel', placeholder: '10-digit mobile' })}
+              <PhoneInput id="co-phone" value={form.phone} showError={touched}
+                error={serverFieldErrors.phone}
+                onChange={(v) => setForm((f) => ({ ...f, phone: v }))} />
             </div>
             {input('email', 'Email (for order updates)', { type: 'email', autoComplete: 'email' })}
           </section>
