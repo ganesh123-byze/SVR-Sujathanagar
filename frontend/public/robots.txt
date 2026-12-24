@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order/
+Disallow: /reset-password
+
+# Change this address when the shop moves to its own domain.
+Sitemap: https://svr-web-u552.onrender.com/api/sitemap.xml

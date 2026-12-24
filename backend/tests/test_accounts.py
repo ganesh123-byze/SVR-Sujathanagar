@@ -47,3 +47,8 @@ def test_return_request_only_after_delivery(client, db):
     r = client.post(url, json=body)
     assert r.status_code == 200 and r.json()["status"] == "return_requested"
     assert client.post(url, json=body).status_code == 409
+
+
+def test_sitemap_lists_shop_pages(client):
+    r = client.get("/api/sitemap.xml")
+    assert r.status_code == 200 and "/shop</loc>" in r.text
