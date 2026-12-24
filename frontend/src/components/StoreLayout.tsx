@@ -9,6 +9,7 @@ import { useWishlist } from '../lib/localList'
 import { NewsletterForm, WhatsAppButton } from './engage'
 import Logo from './Logo'
 import '../styles/store.css'
+import '../styles/ux.css'
 
 function Icon({ name }: { name: 'search' | 'bag' | 'user' | 'menu' | 'close' | 'heart' }) {
   const paths: Record<string, string> = {
@@ -76,7 +77,7 @@ function Header() {
               <Icon name="search" />
             </button>
             <ThemeToggle />
-            <Link to={user ? '/account' : '/login'} className="icon-btn" aria-label="Account">
+            <Link to={user ? '/account' : '/login'} className="icon-btn account-link" aria-label="Account">
               <Icon name="user" />
               <span className="only-desktop small">{user ? user.full_name.split(' ')[0] : 'Sign in'}</span>
             </Link>

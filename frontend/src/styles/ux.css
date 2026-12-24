@@ -1,0 +1,16 @@
+/* ---- phones: the header must fit 360px */
+@media (max-width: 479px) {
+  .header-inner { gap: var(--s-1); }
+  .header-actions { gap: 0; }
+  .header-actions .account-link { display: none; } /* "My account" is in the menu drawer */
+  .header-logo .logo { gap: 6px; }
+  .header-logo .logo-name { font-size: 21px; }
+  .header-logo .logo-sub { font-size: 8px; letter-spacing: 0.3em; }
+}
+
+/* ---- product page */
+@media (min-width: 900px) {
+  .gallery-main { max-height: max(420px, calc(100vh - 220px)); width: 100%; }
+  .gallery-main img { object-fit: contain; }
+}
+@media (max-width: 899px) { html:has(.sticky-buy) .wa-float { display: none; } } /* it covered the product actions */
