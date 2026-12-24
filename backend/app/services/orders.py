@@ -362,6 +362,13 @@ def request_cancellation(db: Session, order: Order, reason: str) -> None:
     db.flush()
 
 
+def request_return(db: Session, order: Order, reason: str, details: str) -> None:
+    """Customer asks to return a delivered order; the admin then accepts or declines it."""
+    if order.status != S.delivered:
+        raise OrderError("A return can only be requested for a delivered order.")
+    _record(order, S.return_requested, f"{reason}: {details}".strip(), "customer")
+
+
 def apply_refund(db: Session, order: Order, payment: Payment, amount: int, *, actor: str,
                  provider_refund_id: str | None) -> None:
     payment.refunded_amount += amount

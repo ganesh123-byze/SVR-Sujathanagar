@@ -1,3 +1,5 @@
+from app.models import Order, OrderStatus
+
 ADDRESS = {"customer_name": "Asha Rao", "phone": "9876543210", "address_line1": "12 Temple Street",
            "city": "Visakhapatnam", "state": "Andhra Pradesh", "pincode": "530051"}
 
@@ -28,3 +30,20 @@ def test_addresses_are_private(client):
     assert client.get("/api/addresses").json() == []
     assert client.put(f"/api/addresses/{mine}", json=ADDRESS).status_code == 404
     assert client.delete(f"/api/addresses/{mine}").status_code == 404
+
+
+def test_return_request_only_after_delivery(client, db):
+    order = Order(order_number="SVR1", access_token="tok", status=OrderStatus.shipped.value,
+                  payment_status="paid", payment_method="online", email="a@example.com", subtotal=100,
+                  total=100, **ADDRESS)
+    db.add(order)
+    db.commit()
+    body = {"reason": "Damaged", "details": "The clasp is broken"}
+    url = "/api/orders/SVR1/return-request?t=tok"
+    assert client.post(url, json=body).status_code == 409
+    order.status = OrderStatus.delivered.value
+    db.commit()
+    assert client.post("/api/orders/SVR1/return-request?t=nope", json=body).status_code == 404
+    r = client.post(url, json=body)
+    assert r.status_code == 200 and r.json()["status"] == "return_requested"
+    assert client.post(url, json=body).status_code == 409

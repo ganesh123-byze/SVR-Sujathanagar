@@ -161,6 +161,11 @@ def cancellation_requested(order: Order) -> None:
                _layout("Cancellation request", f"<p>Reason: {html.escape(order.cancellation_reason or '')}</p>"))
 
 
+def return_requested(order: Order) -> None:
+    send_email(get_settings().admin_notify_email, f"Return requested: {order.order_number}",
+               _layout("Return request", f"<p>{html.escape(order.history[-1].note)}</p>"))
+
+
 def refund_issued(order: Order, amount: int) -> None:
     body = (f"<p>Hi {html.escape(order.customer_name)}, a refund of <b>{rupees(amount)}</b> has been issued "
             f"for order <b>{order.order_number}</b>. It usually reaches your account in 5–7 working days.</p>")

@@ -24,7 +24,9 @@ export default function OrderPage() {
   const [fakeInit, setFakeInit] = useState<PaymentInit | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
-
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [returnReason, setReturnReason] = useState('Damaged')
+  const [returnDetails, setReturnDetails] = useState('')
   const autoStarted = useRef(false)
   useSeo(`Order ${number}`)
 
@@ -83,6 +85,18 @@ export default function OrderPage() {
       toast('Cancellation request sent. We will update you by email.')
       refetch()
       qc.invalidateQueries({ queryKey: ['my-orders'] })
+    } catch (e) {
+      toast(errorMessage(e), 'error')
+    }
+  }
+
+  const requestReturn = async () => {
+    try {
+      await api(`/orders/${number}/return-request${token ? `?t=${encodeURIComponent(token)}` : ''}`,
+        { method: 'POST', body: { reason: returnReason, details: returnDetails.trim() } })
+      setReturnOpen(false)
+      toast('Return request sent. We will get back to you.')
+      refetch()
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
@@ -206,8 +220,34 @@ export default function OrderPage() {
             ? <Alert kind="info">Your cancellation request has been received and is being reviewed.</Alert>
             : <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setCancelOpen(true)}>Request cancellation</button>
         )}
+        {order.status === 'delivered' && (
+          <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setReturnOpen(true)}>Request a return</button>
+        )}
+        {order.status === 'return_requested' && <Alert kind="info">Your return request has been received and is being reviewed.</Alert>}
         <Link to="/shop" className="btn btn-outline" style={{ alignSelf: 'center' }}>Continue shopping</Link>
       </div>
+
+      {returnOpen && (
+        <Modal title="Request a return" onClose={() => setReturnOpen(false)}>
+          <div className="stack">
+            <p className="small muted">Please read the <Link className="link" to="/pages/returns">refund &amp; return policy</Link>. Send photos of the product and package to us on WhatsApp.</p>
+            <div className="field">
+              <label htmlFor="return-reason">Reason</label>
+              <select id="return-reason" className="select" value={returnReason} onChange={(e) => setReturnReason(e.target.value)}>
+                {['Damaged', 'Defective', 'Wrong item', 'Item missing', 'Not as described'].map((r) => <option key={r}>{r}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="return-details">What happened?</label>
+              <textarea id="return-details" className="textarea" value={returnDetails} maxLength={300} onChange={(e) => setReturnDetails(e.target.value)} />
+            </div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn btn-ghost" onClick={() => setReturnOpen(false)}>Close</button>
+              <button className="btn btn-primary" disabled={returnDetails.trim().length < 5} onClick={requestReturn}>Send request</button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {cancelOpen && (
         <Modal title="Request cancellation" onClose={() => setCancelOpen(false)}>

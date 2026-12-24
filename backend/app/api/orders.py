@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.models import Order, User
-from app.schemas import CancelRequestIn, OrderOut, OrderSummaryOut
+from app.schemas import CancelRequestIn, OrderOut, OrderSummaryOut, ReturnRequestIn
 from app.security import get_current_user, get_optional_user, verify_csrf
 from app.services import notifications, orders
 
@@ -59,4 +59,18 @@ def request_cancel(number: str, data: CancelRequestIn, background: BackgroundTas
         raise HTTPException(409, str(exc)) from exc
     db.commit()
     background.add_task(notifications.cancellation_requested, order)
+    return order
+
+
+@router.post("/{number}/return-request", response_model=OrderOut)
+def request_return(number: str, data: ReturnRequestIn, background: BackgroundTasks,
+                   t: str | None = Query(None, max_length=100), db: Session = Depends(get_db),
+                   user: User | None = Depends(get_optional_user)) -> Order:
+    order = _authorised_order(db, number, t, user)
+    try:
+        orders.request_return(db, order, data.reason, data.details)
+    except orders.OrderError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    db.commit()
+    background.add_task(notifications.return_requested, order)
     return order

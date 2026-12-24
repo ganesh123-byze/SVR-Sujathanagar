@@ -3,6 +3,8 @@
 import re
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 PHONE_RE = re.compile(r"^[6-9][0-9]{9}$")
@@ -514,6 +516,12 @@ class OrderSummaryOut(ORM):
 
 class CancelRequestIn(BaseModel):
     reason: str = Field(min_length=3, max_length=300)
+
+
+class ReturnRequestIn(BaseModel):
+    # The reasons the published refund & return policy accepts.
+    reason: Literal["Damaged", "Defective", "Wrong item", "Item missing", "Not as described"]
+    details: str = Field(min_length=5, max_length=300)
 
 
 class StatusChangeIn(BaseModel):
