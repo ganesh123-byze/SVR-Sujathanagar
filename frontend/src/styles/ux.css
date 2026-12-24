@@ -39,3 +39,22 @@
 .minicart-lines { flex: 1; min-height: 80px; overflow-y: auto; }
 .minicart > .btn { flex-shrink: 0; }
 @keyframes slide-in { from { transform: translateX(40px); opacity: 0.4; } }
+
+/* ---- shop filters: a bottom sheet on phones */
+.filters-open-btn, .sheet-head, .sheet-done, .sheet-backdrop { display: none; }
+@media (max-width: 767px) {
+  .filters-open-btn { display: inline-flex; }
+  /* a backdrop filter or low z-index on the toolbar would trap the fixed sheet inside it */
+  .shop-toolbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .shop-toolbar:has(.open) { z-index: 90; }
+  .shop-toolbar .shop-toolbar-filters { display: none; }
+  .shop-toolbar .shop-toolbar-filters.open {
+    display: flex; flex-wrap: wrap; align-content: flex-start; position: fixed; left: 0; right: 0; bottom: 0; z-index: 81;
+    max-height: 75vh; overflow-y: auto; padding: var(--s-5); gap: var(--s-2);
+    background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: var(--shadow);
+  }
+  .shop-toolbar .open .sheet-head { display: flex; width: 100%; justify-content: space-between; align-items: center; }
+  .shop-toolbar .open .sheet-done { display: block; width: 100%; margin-top: var(--s-3); }
+  .shop-toolbar .open .custom-price-pop { position: static; }
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / 0.45); }
+}

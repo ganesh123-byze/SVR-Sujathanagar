@@ -112,6 +112,7 @@ export default function Shop() {
   const max = params.get('max')
   const inStock = params.get('in_stock') === '1'
   const featured = params.get('featured') === '1'
+  const [sheet, setSheet] = useState(false)
 
   const query = qs({
     q, category: slug, sort, page, page_size: 24,
@@ -174,7 +175,12 @@ export default function Shop() {
       <CategoryPills categories={categories} current={category} />
 
       <div className="shop-toolbar">
-        <div className="shop-toolbar-filters" role="group" aria-label="Filters">
+        <button type="button" className="fchip filters-open-btn" aria-expanded={sheet} onClick={() => setSheet(true)}>
+          Filters{active.length > 0 && ` (${active.length})`}
+        </button>
+        {sheet && <div className="sheet-backdrop" onClick={() => setSheet(false)} />}
+        <div className={`shop-toolbar-filters ${sheet ? 'open' : ''}`} role="group" aria-label="Filters">
+          <div className="sheet-head"><strong>Filters</strong><button type="button" className="link" onClick={() => setSheet(false)}>Close</button></div>
           {PRICE_PRESETS.map((pr) => {
             const on = (min ?? '') === pr.min && (max ?? '') === pr.max
             return (
@@ -186,6 +192,9 @@ export default function Shop() {
           <span className="shop-toolbar-sep" aria-hidden />
           <button type="button" className="fchip" aria-pressed={inStock} onClick={() => update({ in_stock: inStock ? null : '1' })}>
             {inStock && <span aria-hidden>✓ </span>}In stock
+          </button>
+          <button type="button" className="btn btn-primary sheet-done" onClick={() => setSheet(false)}>
+            Show {data?.total ?? ''} products
           </button>
         </div>
         <label className="shop-sort">
