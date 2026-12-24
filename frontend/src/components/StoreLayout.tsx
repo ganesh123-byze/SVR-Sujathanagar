@@ -8,6 +8,7 @@ import { ThemeToggle } from '../context/theme'
 import { useWishlist } from '../lib/localList'
 import { NewsletterForm, WhatsAppButton } from './engage'
 import Logo from './Logo'
+import MiniCart from './MiniCart'
 import SearchBox from './SearchBox'
 import '../styles/store.css'
 import '../styles/ux.css'
@@ -250,6 +251,7 @@ export default function StoreLayout() {
       </main>
       <Footer />
       <WhatsAppButton />
+      <MiniCart />
     </div>
   )
 }

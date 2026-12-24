@@ -28,3 +28,14 @@
 .suggest-all { justify-content: center; border-top: 1px solid var(--line); font-size: var(--fs-sm); font-weight: 600; color: var(--accent-ink); }
 .suggest-empty { margin: 0; padding: 12px; }
 .mobile-search.searchbox .suggest { left: var(--s-4); right: var(--s-4); }
+
+/* ---- mini cart */
+.minicart-backdrop { display: flex; justify-content: flex-end; }
+.minicart {
+  width: min(400px, 92vw); height: 100%; overflow-y: auto; padding: var(--s-5);
+  display: flex; flex-direction: column; gap: var(--s-4); background: var(--surface); animation: slide-in 0.22s ease-out;
+}
+.minicart h2 { margin: 0; font-size: var(--fs-lg); }
+.minicart-lines { flex: 1; min-height: 80px; overflow-y: auto; }
+.minicart > .btn { flex-shrink: 0; }
+@keyframes slide-in { from { transform: translateX(40px); opacity: 0.4; } }

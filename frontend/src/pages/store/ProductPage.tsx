@@ -5,6 +5,7 @@ import { api, ApiError } from '../../api/client'
 import type { ProductDetail, PublicVariant } from '../../api/types'
 import { PincodeChecker, Price, ProductGrid, QtyStepper } from '../../components/product'
 import { HeartButton, RatingLine } from '../../components/engage'
+import { showMiniCart } from '../../components/MiniCart'
 import Reviews from '../../components/Reviews'
 import RichText from '../../components/RichText'
 import { EmptyState, ErrorState, PageLoader, useSeo } from '../../components/ui'
@@ -89,7 +90,7 @@ export default function ProductPage() {
     try {
       await add.mutateAsync({ variant_id: variant.id, quantity: qty })
       if (buyNow) navigate('/cart')
-      else toast('Added to your bag')
+      else showMiniCart()
     } catch {
       /* toast shown by mutation */
     }
