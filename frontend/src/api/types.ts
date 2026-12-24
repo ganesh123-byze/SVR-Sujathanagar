@@ -107,6 +107,7 @@ export interface PublicSettings {
   instagram_url: string
   facebook_url: string
   youtube_url: string
+  ga_measurement_id: string
 }
 
 export interface Address {

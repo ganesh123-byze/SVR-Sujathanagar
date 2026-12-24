@@ -17,6 +17,7 @@ const TEXT_FIELDS: { key: keyof StoreSettings; label: string; hint?: string; max
   { key: 'instagram_url', label: 'Instagram link', max: 200, type: 'url' },
   { key: 'facebook_url', label: 'Facebook link', max: 200, type: 'url' },
   { key: 'youtube_url', label: 'YouTube link', max: 200, type: 'url' },
+  { key: 'ga_measurement_id', label: 'Google Analytics ID', max: 22, hint: 'Looks like G-XXXXXXXXXX. Leave empty to turn off.' },
 ]
 
 type Form = Record<string, string | boolean>

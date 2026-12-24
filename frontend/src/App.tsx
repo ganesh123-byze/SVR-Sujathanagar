@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { PageLoader } from './components/ui'
+import GoogleAnalytics from './components/GoogleAnalytics'
 import StoreLayout from './components/StoreLayout'
 import Home from './pages/store/Home'
 import Shop from './pages/store/Shop'
@@ -52,6 +53,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ScrollToTop />
+      <GoogleAnalytics />
       <Routes>
         <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><AdminApp /></Suspense>} />
         <Route element={<StoreLayout />}>

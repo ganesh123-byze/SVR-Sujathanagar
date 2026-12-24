@@ -608,6 +608,7 @@ class SettingsIn(BaseModel):
     instagram_url: str | None = Field(default=None, max_length=200)
     facebook_url: str | None = Field(default=None, max_length=200)
     youtube_url: str | None = Field(default=None, max_length=200)
+    ga_measurement_id: str | None = Field(default=None, pattern=r"^(G-[A-Z0-9]{4,20})?$")
 
 
 class BannerIn(BaseModel):

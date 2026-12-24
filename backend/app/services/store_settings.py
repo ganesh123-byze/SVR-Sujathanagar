@@ -32,6 +32,7 @@ DEFAULTS: dict[str, Any] = {
     "instagram_url": "https://www.instagram.com/svrcollections_sujathanagar/",
     "facebook_url": "https://www.facebook.com/share/1JNDYBuUPn/",
     "youtube_url": "http://www.youtube.com/@SVRCollections",
+    "ga_measurement_id": "",  # Google Analytics 4; empty = off
 }
 
 # Keys the public storefront may read (never expose internal settings here).
@@ -51,6 +52,7 @@ PUBLIC_KEYS = {
     "instagram_url",
     "facebook_url",
     "youtube_url",
+    "ga_measurement_id",
 }
 
 
