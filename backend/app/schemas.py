@@ -467,6 +467,7 @@ class AdminOrderOut(OrderOut):
     user_id: int | None
     payments: list[PaymentOut]
     allowed_transitions: list[str] = []
+    customer_url: str = ""  # the customer's private order page, for sharing
 
 
 class OrderSummaryOut(ORM):

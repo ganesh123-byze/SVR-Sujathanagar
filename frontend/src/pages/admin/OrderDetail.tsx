@@ -7,20 +7,28 @@ import { Alert, ErrorState, Modal, PageLoader, Spinner, StatusBadge, errorMessag
 import { useToast } from '../../context/app'
 import { STATUS_LABELS, dateTime, rupees, toPaise } from '../../lib/format'
 import { ConfirmModal, Field, PageHead, SaveButton } from './components'
+import { whatsappLink } from './whatsapp'
 
 interface Msg { id: number; channel: string; event: string; recipient: string; status: 'sent' | 'failed' | 'skipped'; detail: string; created_at: string }
 
 /** WhatsApp messages sent to the customer for this order, and why any did not go through. */
-function MessagesCard({ orderId }: { orderId: string | undefined }) {
+function MessagesCard({ orderId, order }: { orderId: string | undefined; order: AdminOrder }) {
   const { data } = useQuery({
     queryKey: ['admin', 'order', orderId, 'messages'],
     queryFn: () => api<Msg[]>(`/admin/orders/${orderId}/messages`),
     refetchInterval: 6000,
   })
+  const link = whatsappLink(order)
   return (
     <div className="card">
       <h2>Customer messages</h2>
-      {!data?.length ? <p className="muted small">No WhatsApp messages yet. One is sent when the order is placed and when it is confirmed, packed, shipped, delivered, cancelled or refunded.</p> : (
+      {link ? (
+        <div style={{ marginBottom: 'var(--s-4)' }}>
+          <a className="btn btn-outline btn-sm" href={link} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+          <p className="small muted" style={{ marginTop: 6 }}>Opens WhatsApp with an update for the current status. Press Send there.</p>
+        </div>
+      ) : <p className="small muted">This phone number cannot be opened in WhatsApp.</p>}
+      {!data?.length ? <p className="muted small">No automatic messages recorded. Messages sent with the button above are not tracked here.</p> : (
         <ol className="timeline">
           {data.map((m) => (
             <li key={m.id}>
@@ -228,7 +236,7 @@ export default function OrderDetail() {
             </form>
           </div>
 
-          <MessagesCard orderId={id} />
+          <MessagesCard orderId={id} order={order} />
 
           <div className="card">
             <h2>History</h2>

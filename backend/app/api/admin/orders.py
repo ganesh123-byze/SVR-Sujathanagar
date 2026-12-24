@@ -96,6 +96,7 @@ def _detail(db: Session, order_id: int) -> AdminOrderOut:
         raise HTTPException(404, "Order not found")
     out = AdminOrderOut.model_validate(order)
     out.allowed_transitions = sorted(s.value for s in orders.ADMIN_TRANSITIONS[OrderStatus(order.status)])
+    out.customer_url = notifications.order_url(order)
     return out
 
 

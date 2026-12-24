@@ -100,7 +100,7 @@ def _order_table(order: Order) -> str:
     )
 
 
-def _url(order: Order) -> str:
+def order_url(order: Order) -> str:
     return f"{get_settings().site_url}/order/{order.order_number}?t={order.access_token}"
 
 
@@ -123,7 +123,7 @@ def order_placed(order: Order) -> None:
     send_email(get_settings().admin_notify_email, f"New order {order.order_number} — {rupees(order.total)}",
                _layout(f"New order {order.order_number}", _order_table(order)))
     whatsapp.send_template(order, "placed", get_settings().whatsapp_tpl_placed,
-                           [_first_name(order), order.order_number, rupees(order.total), _url(order)])
+                           [_first_name(order), order.order_number, rupees(order.total), order_url(order)])
 
 
 def payment_failed(order: Order) -> None:
@@ -150,10 +150,10 @@ def status_changed(order: Order) -> None:
     if order.status == "shipped":
         whatsapp.send_template(order, order.status, cfg.whatsapp_tpl_shipped, [
             _first_name(order), order.order_number, order.courier_name or "our courier partner",
-            order.tracking_number or "will be shared soon", _url(order)])
+            order.tracking_number or "will be shared soon", order_url(order)])
     else:
         whatsapp.send_template(order, order.status, cfg.whatsapp_tpl_update,
-                               [_first_name(order), order.order_number, label, _url(order)])
+                               [_first_name(order), order.order_number, label, order_url(order)])
 
 
 def cancellation_requested(order: Order) -> None:

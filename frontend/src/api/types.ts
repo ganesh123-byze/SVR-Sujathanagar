@@ -237,6 +237,7 @@ export interface AdminOrder extends Order {
   user_id: number | null
   payments: Payment[]
   allowed_transitions: OrderStatus[]
+  customer_url: string
 }
 
 export interface OrderSummary {
