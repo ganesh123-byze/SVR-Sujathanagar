@@ -46,12 +46,15 @@ def dashboard(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)
         c, s = daily_map.get(d, (0, 0))
         daily.append({"date": d.isoformat(), "orders": c, "sales": s})
 
+    is_low = (ProductVariant.is_active.is_(True), Product.is_active.is_(True),
+              ProductVariant.stock <= ProductVariant.low_stock_threshold)
+    low_stock_count = db.scalar(
+        select(func.count(ProductVariant.id)).join(Product, Product.id == ProductVariant.product_id).where(*is_low)) or 0
     low_stock = db.execute(
         select(ProductVariant.id, Product.id, Product.name, ProductVariant.label, ProductVariant.sku,
                ProductVariant.stock, ProductVariant.low_stock_threshold)
         .join(Product, Product.id == ProductVariant.product_id)
-        .where(ProductVariant.is_active.is_(True), Product.is_active.is_(True),
-               ProductVariant.stock <= ProductVariant.low_stock_threshold)
+        .where(*is_low)
         .order_by(ProductVariant.stock.asc()).limit(20)
     ).all()
 
@@ -74,6 +77,8 @@ def dashboard(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)
             "cancelled": by_status.get(OrderStatus.cancelled.value, 0),
             "cancellation_requests": db.scalar(
                 select(func.count(Order.id)).where(Order.cancellation_requested.is_(True))) or 0,
+            "low_stock": low_stock_count,
+            "return_requests": by_status.get(OrderStatus.return_requested.value, 0),
             "by_status": by_status,
         },
         "daily": daily,

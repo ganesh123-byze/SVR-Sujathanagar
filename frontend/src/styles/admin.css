@@ -914,3 +914,15 @@ tr.pick:hover td, tr.pick.active td { background: var(--bg-warm); }
 .dash-grid.third .donut-wrap { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
 .dash-grid.third .donut-legend { width: 100%; }
 .dash-grid.split > .panel { align-self: start; }
+
+/* ---- dashboard "needs attention" and analytics views */
+.section-label { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-600); margin: var(--s-5) 0 var(--s-3); }
+.action-grid { display: grid; gap: var(--s-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin .action-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; border-left: 4px solid var(--line); }
+.admin .action-card b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.admin .action-card span { font-size: var(--fs-sm); color: var(--ink-600); }
+.admin .action-card.due { border-left-color: var(--red-700); }
+.admin .action-card.due b { color: var(--accent-ink); }
+.view-tabs { margin: var(--s-4) 0 0; }
+.segmented { max-width: 100%; overflow-x: auto; }

@@ -371,6 +371,8 @@ export interface Dashboard {
     completed: number
     cancelled: number
     cancellation_requests: number
+    low_stock: number
+    return_requests: number
     by_status: Record<string, number>
   }
   daily: { date: string; orders: number; sales: number }[]
