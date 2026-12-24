@@ -14,3 +14,17 @@
   .gallery-main img { object-fit: contain; }
 }
 @media (max-width: 899px) { html:has(.sticky-buy) .wa-float { display: none; } } /* it covered the product actions */
+
+/* ---- search suggestions */
+.searchbox { position: relative; }
+.suggest {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 70; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.suggest-item, .suggest-all { display: flex; width: 100%; align-items: center; gap: var(--s-3); padding: 8px 12px; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
+.suggest-item img, .suggest-item .ph { width: 40px; height: 48px; object-fit: cover; border-radius: 6px; background: var(--bg-muted); }
+.suggest-item .name { flex: 1; font-size: var(--fs-sm); }
+.suggest-item:hover, .suggest-item.on, .suggest-all:hover { background: var(--bg-muted); }
+.suggest-all { justify-content: center; border-top: 1px solid var(--line); font-size: var(--fs-sm); font-weight: 600; color: var(--accent-ink); }
+.suggest-empty { margin: 0; padding: 12px; }
+.mobile-search.searchbox .suggest { left: var(--s-4); right: var(--s-4); }

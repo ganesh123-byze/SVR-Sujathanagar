@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import type { Category } from '../api/types'
@@ -8,6 +8,7 @@ import { ThemeToggle } from '../context/theme'
 import { useWishlist } from '../lib/localList'
 import { NewsletterForm, WhatsAppButton } from './engage'
 import Logo from './Logo'
+import SearchBox from './SearchBox'
 import '../styles/store.css'
 import '../styles/ux.css'
 
@@ -41,8 +42,6 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [openCat, setOpenCat] = useState<number | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const navigate = useNavigate()
   const location = useLocation()
   const topLevel = (categories ?? []).filter((c) => c.parent_id === null)
 
@@ -50,12 +49,6 @@ function Header() {
     setMenuOpen(false)
     setSearchOpen(false)
   }, [location.pathname, location.search])
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const term = q.trim()
-    if (term) navigate(`/shop?q=${encodeURIComponent(term)}`)
-  }
 
   const count = cart?.item_count ?? 0
   return (
@@ -67,11 +60,9 @@ function Header() {
             <Icon name="menu" />
           </button>
           <Link to="/" className="header-logo"><Logo /></Link>
-          <form className="header-search only-desktop" role="search" onSubmit={submit}>
-            <input className="input" type="search" placeholder="Search sarees, jewellery, gifts…" value={q}
-              onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
+          <SearchBox className="header-search only-desktop" placeholder="Search sarees, jewellery, gifts…">
             <button className="icon-btn" aria-label="Search"><Icon name="search" /></button>
-          </form>
+          </SearchBox>
           <div className="header-actions">
             <button className="icon-btn only-mobile" aria-label="Search" onClick={() => setSearchOpen((s) => !s)}>
               <Icon name="search" />
@@ -92,10 +83,7 @@ function Header() {
           </div>
         </div>
         {searchOpen && (
-          <form className="container mobile-search only-mobile" role="search" onSubmit={submit}>
-            <input className="input" type="search" placeholder="Search products" value={q} autoFocus
-              onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
-          </form>
+          <SearchBox className="container mobile-search only-mobile" placeholder="Search products" autoFocus />
         )}
         <nav className="main-nav only-desktop" aria-label="Categories">
           <div className="container nav-inner">
