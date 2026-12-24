@@ -55,7 +55,7 @@ test('customer account cannot open admin', async ({ page }) => {
   const email = `cust${Date.now()}@example.com`
   await page.goto('/register')
   await page.getByLabel('Full name').fill('Test Customer')
-  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mobile number').fill('9876543210')
   await page.getByLabel('Password').fill('longpassword1')
   await page.getByRole('button', { name: 'Create account' }).click()
