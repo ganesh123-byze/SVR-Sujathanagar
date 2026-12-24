@@ -8,7 +8,7 @@ const MESSAGES: Record<OrderStatus, (ref: string, total: string) => string> = {
   pending_payment: (ref, total) => `${ref} for ${total} is waiting for payment. You can complete it from the link below.`,
   payment_failed: (ref) => `we could not confirm the payment for ${ref}. If any amount was debited, please reply to this message.`,
   placed: (ref, total) => `thank you for shopping with us! We have received ${ref} for ${total}.`,
-  confirmed: (ref) => `good news! ${ref} is confirmed. We will let you know when it is packed.`,
+  confirmed: (ref) => `good news, ${ref} is confirmed. We will let you know when it is packed.`,
   processing: (ref) => `we are preparing ${ref}.`,
   packed: (ref) => `${ref} is packed and will be shipped soon.`,
   shipped: (ref) => `${ref} has been shipped.`,
