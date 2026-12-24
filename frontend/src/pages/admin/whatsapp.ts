@@ -20,6 +20,13 @@ const MESSAGES: Record<OrderStatus, (ref: string, total: string) => string> = {
   refunded: (ref) => `the refund for ${ref} has been issued. It usually reaches your account in 5-7 working days.`,
 }
 
+/* The shop and the admin panel share one address, so take it from the browser. The server's
+   SITE_URL setting is easy to leave at its localhost default. */
+function orderPage(customerUrl: string): string {
+  const { pathname, search } = new URL(customerUrl, window.location.origin)
+  return window.location.origin + pathname + search
+}
+
 function message(order: AdminOrder): string {
   const name = order.customer_name.trim().split(/\s+/)[0] || 'there'
   const ref = `your SVR Collections order ${order.order_number}`
@@ -30,7 +37,7 @@ function message(order: AdminOrder): string {
     if (order.tracking_number) text += `\nTracking number: ${order.tracking_number}`
     if (order.tracking_url) text += `\nTrack: ${order.tracking_url}`
   }
-  return `Hi ${name}, ${text}\n\nView your order: ${order.customer_url}`
+  return `Hi ${name}, ${text}\n\nView your order: ${orderPage(order.customer_url)}`
 }
 
 /** wa.me link for the order's Indian mobile number, or null if the number is unusable. */
