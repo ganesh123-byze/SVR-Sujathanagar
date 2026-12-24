@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Cart } from '../../api/types'
+import { CheckoutSteps } from '../../components/progress'
 import { FreeDeliveryBar, PincodeChecker, QtyStepper } from '../../components/product'
 import { EmptyState, ErrorState, PageLoader, errorMessage, useSeo } from '../../components/ui'
 import { useCart } from '../../context/app'
@@ -78,6 +79,7 @@ export default function CartPage() {
 
   return (
     <div className="container">
+      <CheckoutSteps current={0} />
       <div className="page-head"><h1>Your bag</h1></div>
       <div className="cart-layout">
         <section aria-label="Items in your bag">

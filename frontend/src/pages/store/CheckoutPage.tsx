@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
 import type { CheckoutResult, Serviceability } from '../../api/types'
 import PhoneInput from '../../components/PhoneInput'
+import { CheckoutSteps } from '../../components/progress'
 import { EmptyState, PageLoader, useSeo } from '../../components/ui'
 import { useAuth, useCart, useStoreSettings } from '../../context/app'
 import { INDIAN_STATES } from '../../lib/format'
@@ -150,6 +151,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="container">
+      <CheckoutSteps current={1} />
       <div className="page-head"><h1>Checkout</h1></div>
       {error && <div className="alert alert-error" role="alert" style={{ marginBottom: 'var(--s-5)' }}>{error}</div>}
       <form className="cart-layout" onSubmit={submit} noValidate>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
+import { CheckoutSteps, OrderTracker } from '../../components/progress'
 import type { Order, PaymentInit } from '../../api/types'
 import { Alert, EmptyState, ErrorState, Modal, PageLoader, StatusBadge, errorMessage, useSeo } from '../../components/ui'
 import { useToast } from '../../context/app'
@@ -23,6 +24,7 @@ export default function OrderPage() {
   const [fakeInit, setFakeInit] = useState<PaymentInit | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
+
   const autoStarted = useRef(false)
   useSeo(`Order ${number}`)
 
@@ -100,6 +102,7 @@ export default function OrderPage() {
 
   return (
     <div className="container" style={{ maxWidth: 880 }}>
+      {pending && <CheckoutSteps current={2} />}
       <div className="order-hero">
         {pending ? (
           <>
@@ -143,6 +146,7 @@ export default function OrderPage() {
       )}
 
       <div className="stack" style={{ gap: 'var(--s-5)' }}>
+        {success && <div className="card"><OrderTracker order={order} /></div>}
         <div className="card">
           <div className="row-between wrap" style={{ marginBottom: 'var(--s-3)' }}>
             <h2 style={{ margin: 0 }}>Items</h2>
