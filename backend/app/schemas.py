@@ -62,6 +62,33 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class AddressIn(BaseModel):
+    customer_name: str = Field(min_length=2, max_length=120)
+    phone: str
+    address_line1: str = Field(min_length=3, max_length=200)
+    address_line2: str = Field(default="", max_length=200)
+    landmark: str = Field(default="", max_length=120)
+    city: str = Field(min_length=2, max_length=80)
+    state: str = Field(min_length=2, max_length=80)
+    pincode: str = Field(pattern=r"^[1-9]\d{5}$")
+    is_default: bool = False
+
+    _phone = field_validator("phone")(_clean_phone)
+
+
+class AddressOut(ORM):
+    id: int
+    customer_name: str
+    phone: str
+    address_line1: str
+    address_line2: str
+    landmark: str
+    city: str
+    state: str
+    pincode: str
+    is_default: bool
+
+
 # ---------------------------------------------------------------- catalog
 class CategoryOut(ORM):
     id: int

@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
-import type { CheckoutResult, Serviceability } from '../../api/types'
+import type { Address, CheckoutResult, Serviceability } from '../../api/types'
+import { useAddresses } from '../../components/addresses'
 import PhoneInput from '../../components/PhoneInput'
 import { CheckoutSteps } from '../../components/progress'
 import { EmptyState, PageLoader, useSeo } from '../../components/ui'
@@ -54,6 +55,22 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({})
+  const { data: saved } = useAddresses(!!user)
+  const [picked, setPicked] = useState<number | 'new' | null>(null)
+  const [saveAddress, setSaveAddress] = useState(true)
+
+  const applyAddress = (a: Address) => {
+    setPicked(a.id)
+    setForm((f) => ({
+      ...f, customer_name: a.customer_name, phone: sanitizePhoneInput(a.phone), address_line1: a.address_line1,
+      address_line2: a.address_line2, landmark: a.landmark, city: a.city, state: a.state, pincode: a.pincode,
+    }))
+  }
+  // Start from the default saved address (the list is sorted default-first).
+  useEffect(() => {
+    if (picked === null && saved?.length && !form.address_line1) applyAddress(saved[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved])
 
   // Pre-fill from account and the PIN code checked earlier.
   useEffect(() => {
@@ -124,6 +141,12 @@ export default function CheckoutPage() {
         method: 'POST',
         body: { ...form, payment_method: method, expected_total: cart.total },
       })
+      if (user && saveAddress && typeof picked !== 'number') {
+        // Best effort: the order is already placed, so a failure here must not be shown as an order error.
+        const { email: _email, customer_note: _note, ...address } = form
+        await api('/addresses', { method: 'POST', body: address }).catch(() => {})
+        qc.invalidateQueries({ queryKey: ['addresses'] })
+      }
       qc.invalidateQueries({ queryKey: ['cart'] })
       navigate(`/order/${res.order_number}?t=${encodeURIComponent(res.access_token)}`, {
         replace: true,
@@ -172,6 +195,19 @@ export default function CheckoutPage() {
 
           <section className="checkout-section">
             <h2><span className="step-num">2</span> Delivery address</h2>
+            {!!saved?.length && (
+              <div className="address-picks" role="group" aria-label="Saved addresses">
+                {saved.map((a) => (
+                  <button type="button" key={a.id} className="address-pick" aria-pressed={picked === a.id} onClick={() => applyAddress(a)}>
+                    <strong>{a.customer_name}</strong><br />{a.address_line1}, {a.city} – {a.pincode}
+                  </button>
+                ))}
+                <button type="button" className="address-pick" aria-pressed={picked === 'new'} onClick={() => {
+                  setPicked('new')
+                  setForm((f) => ({ ...f, address_line1: '', address_line2: '', landmark: '', city: '', state: '', pincode: '' }))
+                }}>+ A new address</button>
+              </div>
+            )}
             <div className="field">
               <label htmlFor="co-pincode">PIN code</label>
               <input id="co-pincode" className="input" inputMode="numeric" autoComplete="postal-code" maxLength={6}
@@ -204,6 +240,12 @@ export default function CheckoutPage() {
               <textarea id="co-note" className="textarea" maxLength={500} value={form.customer_note} onChange={set('customer_note')}
                 placeholder="E.g. gift wrapping request or delivery instructions" />
             </div>
+            {user && typeof picked !== 'number' && (
+              <label className="checkbox">
+                <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} />
+                Save this address for next time
+              </label>
+            )}
           </section>
 
           <section className="checkout-section">

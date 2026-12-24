@@ -61,6 +61,11 @@
   .tracker li::before { top: auto; bottom: 50%; left: 11px; right: auto; width: 2px; height: 100%; }
 }
 
+/* ---- saved address picker */
+.address-picks { display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.address-pick { text-align: left; padding: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: inherit; cursor: pointer; font-size: var(--fs-sm); }
+.address-pick[aria-pressed='true'] { border-color: var(--red-700); box-shadow: 0 0 0 1px var(--red-700); }
+
 /* ---- shop filters: a bottom sheet on phones */
 .filters-open-btn, .sheet-head, .sheet-done, .sheet-backdrop { display: none; }
 @media (max-width: 767px) {

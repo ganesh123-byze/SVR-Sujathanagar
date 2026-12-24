@@ -109,6 +109,19 @@ export interface PublicSettings {
   youtube_url: string
 }
 
+export interface Address {
+  id: number
+  customer_name: string
+  phone: string
+  address_line1: string
+  address_line2: string
+  landmark: string
+  city: string
+  state: string
+  pincode: string
+  is_default: boolean
+}
+
 export interface Serviceability {
   pincode: string
   valid_format: boolean

@@ -5,6 +5,7 @@ import { api } from '../../api/client'
 import type { OrderSummary, User } from '../../api/types'
 import { Alert, EmptyState, ErrorState, PageLoader, StatusBadge, errorMessage, fieldError, useSeo } from '../../components/ui'
 import { useAuth, useToast } from '../../context/app'
+import { AddressBook } from '../../components/addresses'
 import PhoneInput from '../../components/PhoneInput'
 import { date, rupees } from '../../lib/format'
 import { phoneError, sanitizePhoneInput } from '../../lib/phone'
@@ -201,12 +202,14 @@ export function AccountPage() {
       <div className="account-layout">
         <nav className="account-nav" aria-label="Account">
           <NavLink to="/account" end>My orders</NavLink>
+          <NavLink to="/account/addresses">Addresses</NavLink>
           <NavLink to="/account/profile">Profile</NavLink>
           {user.role === 'admin' && <Link to="/admin">Admin dashboard</Link>}
           <button onClick={async () => { await logout(); navigate('/') }}>Sign out</button>
         </nav>
         <Routes>
           <Route index element={<MyOrders />} />
+          <Route path="addresses" element={<AddressBook />} />
           <Route path="profile" element={<Profile user={user} />} />
         </Routes>
       </div>

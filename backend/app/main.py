@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
-from app.api import admin, auth, cart, catalog, checkout, orders, reviews
+from app.api import addresses, admin, auth, cart, catalog, checkout, orders, reviews
 from app.config import get_settings
 from app.db import SessionLocal
 from app.services import notifications
@@ -64,7 +64,7 @@ async def security_headers(request: Request, call_next):
 
 
 for r in (auth.router, catalog.router, cart.router, checkout.router, checkout.webhook_router, orders.router, reviews.router,
-          admin.router):
+          addresses.router, admin.router):
     app.include_router(r, prefix="/api")
 
 settings.media_dir.mkdir(parents=True, exist_ok=True)
